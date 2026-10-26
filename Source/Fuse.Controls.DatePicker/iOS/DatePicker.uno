@@ -2,10 +2,7 @@ using Uno;
 using Uno.UX;
 using Uno.Compiler.ExportTargetInterop;
 
-using Fuse;
 using Fuse.Controls;
-using Fuse.Controls.Native;
-using Fuse.Controls.Native.iOS;
 
 namespace Fuse.Controls.Native.iOS
 {
@@ -92,7 +89,8 @@ namespace Fuse.Controls.Native.iOS
 
 				// Some iOS versions reset the selected date when the preferred style changes,
 				// so re-apply the value from the host after changing the style.
-				Value = _host.Value;
+				if (_host != null)
+					Value = _host.Value;
 			}
 		}
 
@@ -195,12 +193,10 @@ namespace Fuse.Controls.Native.iOS
 
 		public void OnRooted()
 		{
-			// Do nothing
 		}
 
 		public void OnUnrooted()
 		{
-			// Do nothing
 		}
 
 		[Foreign(Language.ObjC)]

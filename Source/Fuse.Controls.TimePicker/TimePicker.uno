@@ -1,16 +1,10 @@
 using Uno;
 using Uno.UX;
-using Uno.Compiler.ExportTargetInterop;
 
-using Fuse;
-using Fuse.Controls.Native;
 using Fuse.Scripting;
 
 namespace Fuse.Controls
 {
-	using Native.iOS;
-	using Native.Android;
-
 	interface ITimePickerView
 	{
 		DateTime Value { set; }

@@ -4,7 +4,6 @@ using Uno.Compiler.ExportTargetInterop;
 
 using Fuse;
 using Fuse.Controls;
-using Fuse.Controls.Native;
 
 namespace Fuse.Controls.Native.Android
 {
@@ -162,9 +161,8 @@ namespace Fuse.Controls.Native.Android
 			_pollValueCache = Value;
 		}
 
-		// onTimeChanged is extremely inconsistent, especially in the now-default clock mode,
-		// so keep polling for the value. Since all programmatic writes update the cache and are
-		// suppressed, any difference observed here was caused by the user.
+		// onTimeChanged is unreliable in clock mode, so poll instead. Programmatic writes
+		// update the cache, so any difference observed here was caused by the user.
 		void PollViewValue()
 		{
 			if (_dialogOpen || _timePicker == null || _host == null)
@@ -231,19 +229,14 @@ namespace Fuse.Controls.Native.Android
 				UpdatePollValueCache();
 		}
 
-		public void Update()
-		{
-			PollViewValue();
-		}
-
 		public void OnRooted()
 		{
-			UpdateManager.AddAction(Update);
+			UpdateManager.AddAction(PollViewValue);
 		}
 
 		public void OnUnrooted()
 		{
-			UpdateManager.RemoveAction(Update);
+			UpdateManager.RemoveAction(PollViewValue);
 			DismissDialog();
 			_timePicker = null;
 			_timeLabel = null;
@@ -263,9 +256,7 @@ namespace Fuse.Controls.Native.Android
 		[Foreign(Language.Java)]
 		static Java.Object Create()
 		@{
-			android.widget.FrameLayout frameLayout = new android.widget.FrameLayout(com.fuse.Activity.getRootActivity());
-			frameLayout.setLayoutParams(new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
-			return frameLayout;
+			return com.fuse.android.widget.FusePickerUtils.createFrameLayout();
 		@}
 
 		[Foreign(Language.Java)]
@@ -275,13 +266,8 @@ namespace Fuse.Controls.Native.Android
 			frameLayout.removeAllViews();
 			@{TimePickerView:of(_this)._dialog:set(null)};
 
-			android.content.Context context = com.fuse.android.widget.FuseTimePicker.createContext(
+			android.content.Context context = com.fuse.android.widget.FusePickerUtils.createContext(
 				com.fuse.Activity.getRootActivity(), locale);
-
-			java.util.Calendar cal = java.util.Calendar.getInstance(
-				java.util.TimeZone.getTimeZone("UTC"), java.util.Locale.getDefault());
-			int hour = cal.get(java.util.Calendar.HOUR_OF_DAY);
-			int minute = cal.get(java.util.Calendar.MINUTE);
 
 			if (style == 1) { // compact
 				final com.fuse.android.widget.FuseTimePickerDialog pickerDialog = new com.fuse.android.widget.FuseTimePickerDialog(
@@ -292,7 +278,7 @@ namespace Fuse.Controls.Native.Android
 							@{TimePickerView:of(_this).OnDialogTimeSet():call()};
 						}
 					},
-					hour, minute, is24HourView);
+					0, 0, is24HourView);
 				pickerDialog.setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
 					@Override
 					public void onCancel(android.content.DialogInterface dialog) {
@@ -306,9 +292,7 @@ namespace Fuse.Controls.Native.Android
 					}
 				});
 
-				android.widget.TextView textview = new android.widget.TextView(context);
-				textview.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
-				textview.setText("");
+				android.widget.TextView textview = com.fuse.android.widget.FusePickerUtils.createCompactLabel(context);
 				textview.setOnClickListener(new android.view.View.OnClickListener() {
 					@Override
 					public void onClick(android.view.View v) {
@@ -322,16 +306,8 @@ namespace Fuse.Controls.Native.Android
 				@{TimePickerView:of(_this)._dialog:set(pickerDialog)};
 			} else {
 				android.widget.TimePicker timePicker = new android.widget.TimePicker(context);
-				timePicker.setIs24HourView(is24HourView);
 				@{TimePickerView:of(_this)._timePicker:set(timePicker)};
 				@{TimePickerView:of(_this)._timeLabel:set(null)};
-				if (android.os.Build.VERSION.SDK_INT >= 23) {
-					timePicker.setHour(hour);
-					timePicker.setMinute(minute);
-				} else {
-					timePicker.setCurrentHour(hour);
-					timePicker.setCurrentMinute(minute);
-				}
 				frameLayout.addView(timePicker);
 			}
 		@}
@@ -339,8 +315,7 @@ namespace Fuse.Controls.Native.Android
 		[Foreign(Language.Java)]
 		static void DismissDialogNative(Java.Object dialog)
 		@{
-			if (dialog != null)
-				((android.app.Dialog)dialog).dismiss();
+			com.fuse.android.widget.FusePickerUtils.dismissDialog(dialog);
 		@}
 
 		[Foreign(Language.Java)]
@@ -364,7 +339,7 @@ namespace Fuse.Controls.Native.Android
 
 			android.widget.TextView textview = (android.widget.TextView)timeLabelHandle;
 			if (textview != null) {
-				textview.setText(com.fuse.android.widget.FuseTimePicker.formatTime(
+				textview.setText(com.fuse.android.widget.FusePickerUtils.formatTime(
 					textview.getContext(), msSince1970InUtc, is24HourView));
 			}
 		@}
@@ -378,7 +353,7 @@ namespace Fuse.Controls.Native.Android
 		[Foreign(Language.Java)]
 		void ApplyTint(Java.Object timeLabelHandle, float r, float g, float b, float a)
 		@{
-			com.fuse.android.widget.FuseTimePicker.applyTint(
+			com.fuse.android.widget.FusePickerUtils.applyLabelColor(
 				(android.widget.TextView)timeLabelHandle, r, g, b, a);
 		@}
 

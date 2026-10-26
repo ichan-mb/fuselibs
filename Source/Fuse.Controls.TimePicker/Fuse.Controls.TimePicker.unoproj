@@ -17,7 +17,6 @@
   ],
   "includes": [
     "*",
-    "Android/FuseTimePickerDialog.java:java:Android",
-    "Android/FuseTimePicker.java:java:Android"
+    "Android/FuseTimePickerDialog.java:java:Android"
   ]
 }

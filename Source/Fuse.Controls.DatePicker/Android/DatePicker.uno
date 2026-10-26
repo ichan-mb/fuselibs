@@ -4,7 +4,6 @@ using Uno.Compiler.ExportTargetInterop;
 
 using Fuse;
 using Fuse.Controls;
-using Fuse.Controls.Native;
 
 namespace Fuse.Controls.Native.Android
 {
@@ -255,15 +254,9 @@ namespace Fuse.Controls.Native.Android
 			_suppressValueChanged = wasSuppressed;
 		}
 
-		// On older versions of Android, layout changes can cause the calendar part of the DatePicker's
-		//  view to scroll to a bogus month, which both makes the view look like it has the wrong value,
-		//  and also makes it hard to pick a relevant value in many cases. To get around this, we need
-		//  to somehow get the control to scroll to show the currently set value whenever layout changes.
-		//  To achieve this, we wait a couple of frames (more than one to avoid potential update manager
-		//  ordering issues), then grab the picker's current value and write it back, tricking the picker
-		//  to invalidate and scroll where we want it. The downside of this approach is that _any_ change
-		//  in layout that causes this view to change size will scroll the picker view to the currently
-		//  selected value, but this is a decent tradeoff.
+		// Some Android versions scroll the calendar to a bogus month after layout changes.
+		// Rewriting the current value after layout settles forces it to scroll back to the
+		// selected date.
 		internal protected override void OnSizeChanged()
 		{
 			if (_datePicker == null || _dialog != null)
@@ -288,7 +281,6 @@ namespace Fuse.Controls.Native.Android
 
 		public void OnRooted()
 		{
-			// Do nothing
 		}
 
 		public void OnUnrooted()
@@ -310,9 +302,7 @@ namespace Fuse.Controls.Native.Android
 		[Foreign(Language.Java)]
 		static Java.Object Create()
 		@{
-			android.widget.FrameLayout frameLayout = new android.widget.FrameLayout(com.fuse.Activity.getRootActivity());
-			frameLayout.setLayoutParams(new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
-			return frameLayout;
+			return com.fuse.android.widget.FusePickerUtils.createFrameLayout();
 		@}
 
 		[Foreign(Language.Java)]
@@ -322,15 +312,8 @@ namespace Fuse.Controls.Native.Android
 			frameLayout.removeAllViews();
 			@{DatePickerView:of(_this)._dialog:set(null)};
 
-			android.content.Context context = com.fuse.android.widget.FuseDatePicker.createContext(
+			android.content.Context context = com.fuse.android.widget.FusePickerUtils.createContext(
 				com.fuse.Activity.getRootActivity(), locale);
-
-			// Use local calendar to get default year/month/day
-			java.util.Calendar cal = java.util.Calendar.getInstance();
-
-			int y = cal.get(java.util.Calendar.YEAR);
-			int m = cal.get(java.util.Calendar.MONTH);
-			int d = cal.get(java.util.Calendar.DAY_OF_MONTH);
 
 			if (style == 1) { // compact
 				final android.app.DatePickerDialog pickerDialog = com.fuse.android.widget.FuseDatePicker.createDatePickerDialog(
@@ -341,7 +324,7 @@ namespace Fuse.Controls.Native.Android
 							@{DatePickerView:of(_this).OnDateChanged():call()};
 						}
 					},
-					y, m, d, locale);
+					1970, 0, 1, locale);
 				pickerDialog.setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
 					@Override
 					public void onCancel(android.content.DialogInterface dialog) {
@@ -349,9 +332,7 @@ namespace Fuse.Controls.Native.Android
 					}
 				});
 
-				android.widget.TextView textview = new android.widget.TextView(context);
-				textview.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
-				textview.setText("");
+				android.widget.TextView textview = com.fuse.android.widget.FusePickerUtils.createCompactLabel(context);
 				textview.setOnClickListener(new android.view.View.OnClickListener() {
 					@Override
 					public void onClick(android.view.View v) {
@@ -367,7 +348,7 @@ namespace Fuse.Controls.Native.Android
 				datePicker.setLayoutParams(new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
 				@{DatePickerView:of(_this)._datePicker:set(datePicker)};
 				@{DatePickerView:of(_this)._dateLabel:set(null)};
-				datePicker.init(y, m, d, new android.widget.DatePicker.OnDateChangedListener() {
+				datePicker.init(1970, 0, 1, new android.widget.DatePicker.OnDateChangedListener() {
 					@Override
 					public void onDateChanged(android.widget.DatePicker view, int year, int monthOfYear, int dayOfMonth) {
 						@{DatePickerView:of(_this).OnDateChanged():call()};
@@ -389,8 +370,7 @@ namespace Fuse.Controls.Native.Android
 		[Foreign(Language.Java)]
 		static void DismissDialogNative(Java.Object dialog)
 		@{
-			if (dialog != null)
-				((android.app.Dialog)dialog).dismiss();
+			com.fuse.android.widget.FusePickerUtils.dismissDialog(dialog);
 		@}
 
 		[Foreign(Language.Java)]
@@ -407,7 +387,7 @@ namespace Fuse.Controls.Native.Android
 			datePicker.updateDate(y, m, d);
 			android.widget.TextView textview = (android.widget.TextView)dateLabelHandle;
 			if (textview != null) {
-				textview.setText(com.fuse.android.widget.FuseDatePicker.formatDate(
+				textview.setText(com.fuse.android.widget.FusePickerUtils.formatDate(
 					textview.getContext(), msSince1970InUtc, dateFormat));
 			}
 		@}
@@ -433,18 +413,10 @@ namespace Fuse.Controls.Native.Android
 		@{
 			android.widget.DatePicker datePicker = (android.widget.DatePicker)datePickerHandle;
 
-			// Remove time/zone/dst offsets and set time to midnight so we only express the date in UTC
-			java.util.Calendar cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"), java.util.Locale.getDefault());
-
-			cal.set(java.util.Calendar.YEAR, datePicker.getYear());
-			cal.set(java.util.Calendar.MONTH, datePicker.getMonth());
-			cal.set(java.util.Calendar.DAY_OF_MONTH, datePicker.getDayOfMonth());
-
-			cal.set(java.util.Calendar.AM_PM, java.util.Calendar.AM);
-			cal.set(java.util.Calendar.HOUR, 0);
-			cal.set(java.util.Calendar.MINUTE, 0);
-			cal.set(java.util.Calendar.SECOND, 0);
-			cal.set(java.util.Calendar.MILLISECOND, 0);
+			java.util.Calendar cal = java.util.Calendar.getInstance(
+				java.util.TimeZone.getTimeZone("UTC"), java.util.Locale.getDefault());
+			cal.clear();
+			cal.set(datePicker.getYear(), datePicker.getMonth(), datePicker.getDayOfMonth(), 0, 0, 0);
 
 			return cal.getTimeInMillis();
 		@}
@@ -453,32 +425,14 @@ namespace Fuse.Controls.Native.Android
 		void SetMinValue(Java.Object datePickerHandle, long msSince1970InUtc)
 		@{
 			android.widget.DatePicker datePicker = (android.widget.DatePicker)datePickerHandle;
-
-			// setMinDate and setMaxDate take in milliseconds since midnight, January 1, 1970, _in getDefault()
-			//  time zone_, not necessarily UTC. To compensate for this, we need to offset the incoming
-			//  UTC-relative ticks by subtracting the default time zone offset. Note that the time zone offset
-			//  actually depends on the incoming UTC time, as different dates will have different time offsets.
-
-			long timezoneRelativeOffset = java.util.TimeZone.getDefault().getOffset(msSince1970InUtc);
-			long javaTicksInDefaultTimezone = msSince1970InUtc - timezoneRelativeOffset;
-
-			datePicker.setMinDate(javaTicksInDefaultTimezone);
+			datePicker.setMinDate(com.fuse.android.widget.FusePickerUtils.toDefaultTimezoneTicks(msSince1970InUtc));
 		@}
 
 		[Foreign(Language.Java)]
 		void SetMaxValue(Java.Object datePickerHandle, long msSince1970InUtc)
 		@{
 			android.widget.DatePicker datePicker = (android.widget.DatePicker)datePickerHandle;
-
-			// setMinDate and setMaxDate take in milliseconds since midnight, January 1, 1970, _in getDefault()
-			//  time zone_, not necessarily UTC. To compensate for this, we need to offset the incoming
-			//  UTC-relative ticks by subtracting the default time zone offset. Note that the time zone offset
-			//  actually depends on the incoming UTC time, as different dates will have different time offsets.
-
-			long timezoneRelativeOffset = java.util.TimeZone.getDefault().getOffset(msSince1970InUtc);
-			long javaTicksInDefaultTimezone = msSince1970InUtc - timezoneRelativeOffset;
-
-			datePicker.setMaxDate(javaTicksInDefaultTimezone);
+			datePicker.setMaxDate(com.fuse.android.widget.FusePickerUtils.toDefaultTimezoneTicks(msSince1970InUtc));
 		@}
 	}
 }
