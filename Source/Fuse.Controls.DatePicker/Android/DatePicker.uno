@@ -19,45 +19,118 @@ namespace Fuse.Controls.Native.Android
 		DatePicker _host;
 		Java.Object _datePicker;
 		Java.Object _dateLabel;
+		Java.Object _dialog;
+
+		bool _suppressValueChanged;
+		bool _hasMinValue;
+		bool _hasMaxValue;
+		DateTime _minValue;
+		DateTime _maxValue;
+
+		DatePickerStyle _style = DatePickerStyle.Default;
+		string _locale = "";
+		string _dateFormat = "";
+		int _firstDayOfWeek;
+		float4 _tintColor = float4(0);
 
 		[UXConstructor]
 		public DatePickerView([UXParameter("Host")]DatePicker host) : base(Create())
 		{
 			_host = host;
-			// The native control might reject values outside of the min/max range, so make sure we set min/max first
-			Style = _host.Style;
-			MinValue = _host.MinValue;
-			MaxValue = _host.MaxValue;
-			Value = _host.Value;
 
-			UpdatePollValueCache();
+			_style = _host.Style;
+			_locale = _host.Locale;
+			_dateFormat = _host.DateFormat;
+			_firstDayOfWeek = _host.FirstDayOfWeek;
+			_tintColor = _host.TintColor;
+
+			if (_host.HasMinValue)
+			{
+				_hasMinValue = true;
+				_minValue = _host.MinValue;
+			}
+			if (_host.HasMaxValue)
+			{
+				_hasMaxValue = true;
+				_maxValue = _host.MaxValue;
+			}
+
+			RecreateNativeControl();
 		}
 
 		public override void Dispose()
 		{
+			DismissDialog();
 			base.Dispose();
 			_host = null;
 		}
 
-		DatePickerStyle _style = DatePickerStyle.Default;
 		public DatePickerStyle Style
 		{
 			get { return _style; }
 			set
 			{
+				if (value == _style && _datePicker != null)
+					return;
+
 				_style = value;
-				switch (value)
-				{
-					case DatePickerStyle.Default:
-					case DatePickerStyle.Inline:
-					case DatePickerStyle.Wheels:
-						SetStyle(Handle, 0);
-						break;
-					case DatePickerStyle.Compact:
-						SetStyle(Handle, 1);
-						break;
-				}
-				SetDate(_datePicker, _dateLabel, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(_pollValueCache));
+				RecreateNativeControl();
+			}
+		}
+
+		public string DateFormat
+		{
+			set
+			{
+				value = value ?? "";
+				if (value == _dateFormat)
+					return;
+
+				_dateFormat = value;
+				UpdateLabel();
+			}
+		}
+
+		public string Locale
+		{
+			set
+			{
+				value = value ?? "";
+				if (value == _locale)
+					return;
+
+				_locale = value;
+				if (_datePicker != null)
+					RecreateNativeControl();
+			}
+		}
+
+		public string Calendar
+		{
+			set
+			{
+				// Android does not expose a calendar-system property on DatePicker;
+				// the calendar system follows the locale.
+			}
+		}
+
+		public int FirstDayOfWeek
+		{
+			set
+			{
+				_firstDayOfWeek = value;
+				if (_datePicker != null)
+					ApplyFirstDayOfWeek(_datePicker, value);
+			}
+		}
+
+		public float4 TintColor
+		{
+			set
+			{
+				_tintColor = value;
+				if (_datePicker != null)
+					ApplyTint(_datePicker, _dateLabel, value.X, value.Y, value.Z, value.W);
 			}
 		}
 
@@ -65,95 +138,173 @@ namespace Fuse.Controls.Native.Android
 		{
 			get
 			{
+				if (_datePicker == null)
+					return default(DateTime);
+
 				var msSince1970InUtc = GetDateInMsSince1970InUtc(_datePicker);
 				return DateTimeConverterHelpers.ConvertMsSince1970InUtcToDateTime(msSince1970InUtc);
 			}
 			set
 			{
-				SetDate(_datePicker, _dateLabel, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(value));
-				UpdatePollValueCache();
+				if (_datePicker == null)
+					return;
+
+				var wasSuppressed = _suppressValueChanged;
+				_suppressValueChanged = true;
+				SetDate(_datePicker, _dateLabel, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(value), _dateFormat);
+				_suppressValueChanged = wasSuppressed;
 			}
 		}
 
-		DateTime _pollValueCache;
-
-		void UpdatePollValueCache()
+		public DateTime MinValue
 		{
-			_pollValueCache = Value;
-		}
-
-		void PollViewValue()
-		{
-			if (Value != _pollValueCache)
+			set
 			{
-				SetDate(_datePicker, _dateLabel, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(Value));
-				OnValueChanged(Value);
-				UpdatePollValueCache();
+				_minValue = value;
+				_hasMinValue = true;
+
+				if (_datePicker == null)
+					return;
+
+				var wasSuppressed = _suppressValueChanged;
+				_suppressValueChanged = true;
+				SetMinValue(_datePicker, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(value));
+				_suppressValueChanged = wasSuppressed;
 			}
+		}
+
+		public DateTime MaxValue
+		{
+			set
+			{
+				_maxValue = value;
+				_hasMaxValue = true;
+
+				if (_datePicker == null)
+					return;
+
+				var wasSuppressed = _suppressValueChanged;
+				_suppressValueChanged = true;
+				SetMaxValue(_datePicker, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(value));
+				_suppressValueChanged = wasSuppressed;
+			}
+		}
+
+		void RecreateNativeControl()
+		{
+			DismissDialog();
+
+			var wasSuppressed = _suppressValueChanged;
+			_suppressValueChanged = true;
+			SetStyle(Handle, (int)_style, _locale);
+			ApplyNativeState();
+			_suppressValueChanged = wasSuppressed;
+		}
+
+		void ApplyNativeState()
+		{
+			if (_datePicker == null || _host == null)
+				return;
+
+			if (_hasMinValue)
+				SetMinValue(_datePicker, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(_minValue));
+			if (_hasMaxValue)
+				SetMaxValue(_datePicker, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(_maxValue));
+
+			SetDate(_datePicker, _dateLabel, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(_host.Value), _dateFormat);
+			ApplyFirstDayOfWeek(_datePicker, _firstDayOfWeek);
+			ApplyTint(_datePicker, _dateLabel, _tintColor.X, _tintColor.Y, _tintColor.Z, _tintColor.W);
+		}
+
+		void UpdateLabel()
+		{
+			if (_datePicker == null || _dateLabel == null)
+				return;
+
+			var wasSuppressed = _suppressValueChanged;
+			_suppressValueChanged = true;
+			SetDate(_datePicker, _dateLabel, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(Value), _dateFormat);
+			_suppressValueChanged = wasSuppressed;
+		}
+
+		void OnDateChanged()
+		{
+			if (_suppressValueChanged || _datePicker == null || _host == null)
+				return;
+
+			var value = Value;
+
+			var wasSuppressed = _suppressValueChanged;
+			_suppressValueChanged = true;
+			SetDate(_datePicker, _dateLabel, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(value), _dateFormat);
+			_suppressValueChanged = wasSuppressed;
+
+			_host.OnNativeViewValueChanged(value, true);
+		}
+
+		void OnDialogCancelled()
+		{
+			if (_datePicker == null || _host == null)
+				return;
+
+			// The dialog's internal DatePicker is modified while the user scrolls, so restore
+			// it to the host value when the dialog is cancelled.
+			var wasSuppressed = _suppressValueChanged;
+			_suppressValueChanged = true;
+			SetDate(_datePicker, _dateLabel, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(_host.Value), _dateFormat);
+			_suppressValueChanged = wasSuppressed;
 		}
 
 		// On older versions of Android, layout changes can cause the calendar part of the DatePicker's
 		//  view to scroll to a bogus month, which both makes the view look like it has the wrong value,
 		//  and also makes it hard to pick a relevant value in many cases. To get around this, we need
 		//  to somehow get the control to scroll to show the currently set value whenever layout changes.
-		//  To achieve this, we'll reset a counter to zero on layout change, count that up a couple times
-		//  in order to wait at least 1 frame (we need more than just one iteration to avoid potential
-		//  update manager ordering issues). Then, we'll grab the picker's current value and write it
-		//  back, tricking the picker to invalidate and scroll where we want it. The downside of this
-		//  approach is that _any_ change in layout that causes this view to change size will scroll
-		//  the picker view to the currently selected value, but this is a decent tradeoff.
-		int writebackFrameCounter = 0;
-
+		//  To achieve this, we wait a couple of frames (more than one to avoid potential update manager
+		//  ordering issues), then grab the picker's current value and write it back, tricking the picker
+		//  to invalidate and scroll where we want it. The downside of this approach is that _any_ change
+		//  in layout that causes this view to change size will scroll the picker view to the currently
+		//  selected value, but this is a decent tradeoff.
 		internal protected override void OnSizeChanged()
 		{
-			writebackFrameCounter = 0;
+			if (_datePicker == null || _dialog != null)
+				return;
+
+			UpdateManager.PerformNextFrame(Writeback, UpdateStage.Primary, 2);
 		}
 
-		void UpdateWriteback()
+		void Writeback()
 		{
-			if (writebackFrameCounter < 2)
-			{
-				writebackFrameCounter++;
-				if (writebackFrameCounter == 2)
-				{
-					var v = DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(Value);
-					SetDate(_datePicker, _dateLabel, v - 1); // Write temp value, as the picker won't scroll unless the value actually changes
-					SetDate(_datePicker, _dateLabel, v);
-				}
-			}
-		}
+			if (_datePicker == null || _dialog != null)
+				return;
 
-		public void Update()
-		{
-			PollViewValue();
-			UpdateWriteback();
+			var v = DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(Value);
+
+			var wasSuppressed = _suppressValueChanged;
+			_suppressValueChanged = true;
+			SetDate(_datePicker, _dateLabel, v - 1, _dateFormat); // Write temp value, as the picker won't scroll unless the value actually changes
+			SetDate(_datePicker, _dateLabel, v, _dateFormat);
+			_suppressValueChanged = wasSuppressed;
 		}
 
 		public void OnRooted()
 		{
-			UpdateManager.AddAction(Update);
+			// Do nothing
 		}
 
 		public void OnUnrooted()
 		{
-			UpdateManager.RemoveAction(Update);
+			DismissDialog();
 			_datePicker = null;
 			_dateLabel = null;
 		}
 
-		void OnValueChanged(DateTime value)
+		void DismissDialog()
 		{
-			_host.OnNativeViewValueChanged(value);
-		}
+			if (_dialog == null)
+				return;
 
-		public DateTime MinValue
-		{
-			set { SetMinValue(_datePicker, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(value)); }
-		}
-
-		public DateTime MaxValue
-		{
-			set { SetMaxValue(_datePicker, DateTimeConverterHelpers.ConvertDateTimeToMsSince1970InUtc(value)); }
+			DismissDialogNative(_dialog);
+			_dialog = null;
 		}
 
 		[Foreign(Language.Java)]
@@ -165,10 +316,15 @@ namespace Fuse.Controls.Native.Android
 		@}
 
 		[Foreign(Language.Java)]
-		void SetStyle(Java.Object handle, int style)
+		void SetStyle(Java.Object handle, int style, string locale)
 		@{
 			android.widget.FrameLayout frameLayout = (android.widget.FrameLayout)handle;
 			frameLayout.removeAllViews();
+			@{DatePickerView:of(_this)._dialog:set(null)};
+
+			android.content.Context context = com.fuse.android.widget.FuseDatePicker.createContext(
+				com.fuse.Activity.getRootActivity(), locale);
+
 			// Use local calendar to get default year/month/day
 			java.util.Calendar cal = java.util.Calendar.getInstance();
 
@@ -177,13 +333,25 @@ namespace Fuse.Controls.Native.Android
 			int d = cal.get(java.util.Calendar.DAY_OF_MONTH);
 
 			if (style == 1) { // compact
-				final android.app.DatePickerDialog pickerDialog = new android.app.DatePickerDialog(com.fuse.Activity.getRootActivity());
+				final android.app.DatePickerDialog pickerDialog = com.fuse.android.widget.FuseDatePicker.createDatePickerDialog(
+					context,
+					new android.app.DatePickerDialog.OnDateSetListener() {
+						@Override
+						public void onDateSet(android.widget.DatePicker view, int year, int monthOfYear, int dayOfMonth) {
+							@{DatePickerView:of(_this).OnDateChanged():call()};
+						}
+					},
+					y, m, d, locale);
+				pickerDialog.setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
+					@Override
+					public void onCancel(android.content.DialogInterface dialog) {
+						@{DatePickerView:of(_this).OnDialogCancelled():call()};
+					}
+				});
 
-				java.text.DateFormat dateFormat = android.text.format.DateFormat.getMediumDateFormat(com.fuse.Activity.getRootActivity());
-				android.widget.TextView textview = new android.widget.TextView(com.fuse.Activity.getRootActivity());
-				textview.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,16);
-				textview.setTextColor(android.graphics.Color.parseColor("#555555"));
-				textview.setText(dateFormat.format(cal.getTime()));
+				android.widget.TextView textview = new android.widget.TextView(context);
+				textview.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+				textview.setText("");
 				textview.setOnClickListener(new android.view.View.OnClickListener() {
 					@Override
 					public void onClick(android.view.View v) {
@@ -193,17 +361,40 @@ namespace Fuse.Controls.Native.Android
 				frameLayout.addView(textview);
 				@{DatePickerView:of(_this)._datePicker:set(pickerDialog.getDatePicker())};
 				@{DatePickerView:of(_this)._dateLabel:set(textview)};
+				@{DatePickerView:of(_this)._dialog:set(pickerDialog)};
 			} else {
-				android.widget.DatePicker datePicker = new android.widget.DatePicker(com.fuse.Activity.getRootActivity());
+				android.widget.DatePicker datePicker = com.fuse.android.widget.FuseDatePicker.createDatePicker(context, locale);
 				datePicker.setLayoutParams(new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
-				datePicker.init(y, m, d, null);
 				@{DatePickerView:of(_this)._datePicker:set(datePicker)};
+				@{DatePickerView:of(_this)._dateLabel:set(null)};
+				datePicker.init(y, m, d, new android.widget.DatePicker.OnDateChangedListener() {
+					@Override
+					public void onDateChanged(android.widget.DatePicker view, int year, int monthOfYear, int dayOfMonth) {
+						@{DatePickerView:of(_this).OnDateChanged():call()};
+					}
+				});
+
+				if (style == 2) { // inline: show the calendar
+					datePicker.setCalendarViewShown(true);
+					datePicker.setSpinnersShown(false);
+				} else if (style == 3) { // wheels: show the spinners
+					datePicker.setCalendarViewShown(false);
+					datePicker.setSpinnersShown(true);
+				}
+
 				frameLayout.addView(datePicker);
 			}
 		@}
 
 		[Foreign(Language.Java)]
-		void SetDate(Java.Object datePickerHandle, Java.Object dateLabelHandle, long msSince1970InUtc)
+		static void DismissDialogNative(Java.Object dialog)
+		@{
+			if (dialog != null)
+				((android.app.Dialog)dialog).dismiss();
+		@}
+
+		[Foreign(Language.Java)]
+		void SetDate(Java.Object datePickerHandle, Java.Object dateLabelHandle, long msSince1970InUtc, string dateFormat)
 		@{
 			java.util.Calendar cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"), java.util.Locale.getDefault());
 			cal.setTimeInMillis(msSince1970InUtc);
@@ -216,9 +407,25 @@ namespace Fuse.Controls.Native.Android
 			datePicker.updateDate(y, m, d);
 			android.widget.TextView textview = (android.widget.TextView)dateLabelHandle;
 			if (textview != null) {
-				java.text.DateFormat dateFormat = android.text.format.DateFormat.getMediumDateFormat(com.fuse.Activity.getRootActivity());
-				textview.setText(dateFormat.format(cal.getTime()));
+				textview.setText(com.fuse.android.widget.FuseDatePicker.formatDate(
+					textview.getContext(), msSince1970InUtc, dateFormat));
 			}
+		@}
+
+		[Foreign(Language.Java)]
+		void ApplyFirstDayOfWeek(Java.Object datePickerHandle, int firstDayOfWeek)
+		@{
+			com.fuse.android.widget.FuseDatePicker.applyFirstDayOfWeek(
+				(android.widget.DatePicker)datePickerHandle, firstDayOfWeek);
+		@}
+
+		[Foreign(Language.Java)]
+		void ApplyTint(Java.Object datePickerHandle, Java.Object dateLabelHandle, float r, float g, float b, float a)
+		@{
+			com.fuse.android.widget.FuseDatePicker.applyTint(
+				(android.widget.DatePicker)datePickerHandle,
+				(android.widget.TextView)dateLabelHandle,
+				r, g, b, a);
 		@}
 
 		[Foreign(Language.Java)]
