@@ -297,7 +297,18 @@ namespace Fuse.Internal
 		}
 
 		bool _nativeUse;
-		public bool DrawsNatively { get; set; }
+		bool _drawsNatively;
+		public bool DrawsNatively
+		{
+			get { return _drawsNatively; }
+			set
+			{
+				if (_drawsNatively == value)
+					return;
+				_drawsNatively = value;
+				CheckPinning();
+			}
+		}
 
 		ResampleMode _resampleMode = ResampleMode.Linear;
 		public ResampleMode ResampleMode

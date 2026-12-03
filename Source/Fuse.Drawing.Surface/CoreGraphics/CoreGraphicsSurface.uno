@@ -354,7 +354,11 @@ namespace Fuse.Drawing
 				IntPtr image;
 				if (!_imageBrushes.TryGetValue( fill, out image ) )
 				{
-					Fuse.Diagnostics.InternalError( "Unprepared ImageFill", fill );
+					var src = imageFill.Source;
+					bool loading = src == null || src.State == Fuse.Resources.ImageSourceState.Loading ||
+						src.State == Fuse.Resources.ImageSourceState.Pending;
+					if (!loading)
+						Fuse.Diagnostics.InternalError( "Unprepared ImageFill", fill );
 					return;
 				}
 
