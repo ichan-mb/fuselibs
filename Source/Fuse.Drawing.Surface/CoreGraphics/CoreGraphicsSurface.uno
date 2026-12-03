@@ -355,9 +355,7 @@ namespace Fuse.Drawing
 				if (!_imageBrushes.TryGetValue( fill, out image ) )
 				{
 					var src = imageFill.Source;
-					bool loading = src == null || src.State == Fuse.Resources.ImageSourceState.Loading ||
-						src.State == Fuse.Resources.ImageSourceState.Pending;
-					if (!loading)
+					if (src != null && src.State == Fuse.Resources.ImageSourceState.Ready)
 						Fuse.Diagnostics.InternalError( "Unprepared ImageFill", fill );
 					return;
 				}
