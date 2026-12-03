@@ -147,6 +147,25 @@ namespace Fuse.Resources
 		}
 		protected virtual void OnPinChanged() { }
 
+		int _nativeUseCount;
+		internal void AddNativeUse()
+		{
+			_nativeUseCount++;
+			if (_nativeUseCount == 1)
+				OnNativeUseChanged();
+		}
+		internal void RemoveNativeUse()
+		{
+			_nativeUseCount--;
+			if (_nativeUseCount == 0)
+				OnNativeUseChanged();
+		}
+		internal bool HasNativeUse
+		{
+			get { return _nativeUseCount > 0; }
+		}
+		internal virtual void OnNativeUseChanged() { }
+
 		public abstract ImageOrientation Orientation { get; }
 		public abstract float2 Size { get; }
 		public abstract int2 PixelSize { get; }

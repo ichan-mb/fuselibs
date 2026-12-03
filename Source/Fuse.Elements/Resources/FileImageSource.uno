@@ -129,6 +129,7 @@ namespace Fuse.Resources
 			}
 		}
 		protected override void OnPinChanged() {  _proxy.OnPinChanged(); }
+		internal override void OnNativeUseChanged() { _proxy.OnNativeUseChanged(); }
 		public override ImageOrientation Orientation { get { return _proxy.Orientation; } }
 		public override float2 Size { get { return _proxy.Size; } }
 		public override int2 PixelSize { get { return _proxy.PixelSize; } }
@@ -145,7 +146,6 @@ namespace Fuse.Resources
 		public float Density { get { return _proxy.Density; } set { _proxy.Density = value; } }
 	}
 
-	[extern(ANDROID) Require("source.include", "uDroid/GLHelper.h")]
 	class FileImageSourceImpl : LoadingImageSource
 	{
 		FileSource _file;
@@ -187,28 +187,16 @@ namespace Fuse.Resources
 
 			try
 			{
-				if defined(Android)
-				{
-					// HACK: make sure we have a current context!
-					if (UpdateManager.CurrentStage != UpdateStage.Draw)
-					@{
-						try
-						{
-							GLHelper::SwapBackToBackgroundSurface();
-						}
-						catch (const uBase::Exception &e)
-						{
-							U_THROW(@{Uno.Exception(string):new(uString::Utf8(e.what()))});
-						}
-					@}
-				}
-
 				var data = _file.ReadAllBytes();
 				data = ImageBackgroundLoad.ResizeImage(data, _targetSize);
 				_orientation = ExifData.FromByteArray(data).Orientation;
-				SetTexture(TextureLoader.Load2D(_file.Name, data));
-				SetBytes(data);
-				OnChanged();
+				if (NeedsTexture)
+				{
+					MakeContextCurrent();
+					SetImage(_file.Name, data, TextureLoader.Load2D(_file.Name, data), int2(0));
+				}
+				else
+					SetImage(_file.Name, data, null, ImageBackgroundLoad.PixelSizeOf(data));
 			}
 			catch (Exception e)
 			{
@@ -233,16 +221,16 @@ namespace Fuse.Resources
 
 			_loading = true;
 			var imageBackgroundLoad = new ImageBackgroundLoad(_file, _targetSize, SuccessCallback, FailureCallback);
+			imageBackgroundLoad.MakeTexture = NeedsTexture;
 			imageBackgroundLoad.Dispatch();
 			OnChanged();
 		}
 
-		void SuccessCallback(texture2D texture, byte[] bytes, ImageOrientation orientation)
+		void SuccessCallback(texture2D texture, byte[] bytes, int2 pixelSize, ImageOrientation orientation)
 		{
 			_loading = false;
 			_orientation = orientation;
-			SetTexture(texture);
-			SetBytes(bytes);
+			SetImage(_file.Name, bytes, texture, pixelSize);
 		}
 
 		void FailureCallback(Exception e)

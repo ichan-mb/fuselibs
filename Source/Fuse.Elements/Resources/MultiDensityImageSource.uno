@@ -139,6 +139,11 @@ namespace Fuse.Resources
 			_proxy.OnPinChanged();
 		}
 
+		internal override void OnNativeUseChanged()
+		{
+			_proxy.OnNativeUseChanged();
+		}
+
 		public override float2 Size
 		{
 			get

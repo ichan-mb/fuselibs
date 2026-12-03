@@ -26,6 +26,17 @@ namespace Fuse.Resources
 				_impl.Unpin();
 		}
 
+		public void OnNativeUseChanged()
+		{
+			if (_impl == null)
+				return;
+
+			if (_outer.HasNativeUse)
+				_impl.AddNativeUse();
+			else
+				_impl.RemoveNativeUse();
+		}
+
 		bool _isDefaultPolicy = true;
 		MemoryPolicy _policy = MemoryPolicy.PreloadRetain;
 		public MemoryPolicy Policy
@@ -141,6 +152,8 @@ namespace Fuse.Resources
 			{
 				if (_outer.IsPinned)
 					_impl.Unpin();
+				if (_outer.HasNativeUse)
+					_impl.RemoveNativeUse();
 				_impl.Changed -= ProxyOnChanged;
 				_impl.Error -= ProxyOnError;
 				_impl = null;
@@ -164,6 +177,8 @@ namespace Fuse.Resources
 			_impl.Error += ProxyOnError;
 			if (_outer.IsPinned)
 				_impl.Pin();
+			if (_outer.HasNativeUse)
+				_impl.AddNativeUse();
 
 			var loading = impl as LoadingImageSource;
 			if (loading != null)
