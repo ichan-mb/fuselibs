@@ -103,11 +103,10 @@ namespace Fuse.Drawing
 
 		Dictionary<Brush, Java.Object> _imageBrushes = new Dictionary<Brush,Java.Object>();
 
-		static bool IsStillLoading(ImageFill fill)
+		static bool IsReady(ImageFill fill)
 		{
 			var src = fill.Source;
-			return src == null || src.State == Fuse.Resources.ImageSourceState.Loading ||
-				src.State == Fuse.Resources.ImageSourceState.Pending;
+			return src != null && src.State == Fuse.Resources.ImageSourceState.Ready;
 		}
 
 		void PrepareImageFill( ImageFill fill )
@@ -195,8 +194,8 @@ namespace Fuse.Drawing
 				Java.Object image;
 				if (!_imageBrushes.TryGetValue( fill, out image ) )
 				{
-					// Not loaded yet: nothing to draw until it is, and then it is prepared again.
-					if (!IsStillLoading(imageFill))
+					// Not loaded (yet): nothing to draw. A load prepares it again; a failure is reported by the source.
+					if (IsReady(imageFill))
 						Fuse.Diagnostics.InternalError( "Unprepared ImageFill", fill );
 					return;
 				}

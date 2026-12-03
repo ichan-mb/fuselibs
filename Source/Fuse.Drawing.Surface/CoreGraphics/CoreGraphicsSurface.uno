@@ -354,11 +354,9 @@ namespace Fuse.Drawing
 				IntPtr image;
 				if (!_imageBrushes.TryGetValue( fill, out image ) )
 				{
-					// Not loaded yet: nothing to draw until it is, and then it is prepared again.
+					// Not loaded (yet): nothing to draw. A load prepares it again; a failure is reported by the source.
 					var src = imageFill.Source;
-					bool loading = src == null || src.State == Fuse.Resources.ImageSourceState.Loading ||
-						src.State == Fuse.Resources.ImageSourceState.Pending;
-					if (!loading)
+					if (src != null && src.State == Fuse.Resources.ImageSourceState.Ready)
 						Fuse.Diagnostics.InternalError( "Unprepared ImageFill", fill );
 					return;
 				}
