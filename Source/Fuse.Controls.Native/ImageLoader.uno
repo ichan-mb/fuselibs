@@ -170,20 +170,42 @@ namespace Fuse.Controls.Native
 		{
 
 			readonly string _url;
-			readonly List<Future<ObjC.Object>> _dispose = new List<Future<ObjC.Object>>();
+			Downloader _downloader;
 
 			public ImageHandlePromise(string url) : base(UpdateManager.Dispatcher)
 			{
 				ImageLoader._pendingeImages.Add(url, this);
 				_url = url;
-				var download = Promise<ObjC.Object>.Run(UpdateManager.Dispatcher, Download);
-				var then = download.Then(OnDone);
-				_dispose.Add(download);
-				_dispose.Add(then);
+				_downloader = new Downloader(url);
+				Promise<ObjC.Object>.Run(UpdateManager.Dispatcher, _downloader.Run).Then(OnDone);
 			}
 
-			void OnDone(ObjC.Object obj)
+			sealed class Downloader
 			{
+				readonly string _url;
+				public ObjC.Object Image;
+
+				public Downloader(string url) { _url = url; }
+
+				public ObjC.Object Run()
+				{
+					try
+					{
+						Image = Download(_url);
+					}
+					catch (Exception e)
+					{
+						Image = null;
+					}
+					return null;
+				}
+			}
+
+			void OnDone(ObjC.Object unused)
+			{
+				var obj = _downloader.Image;
+				_downloader.Image = null;
+				_downloader = null;
 				if (obj == null)
 				{
 					Reject(new Exception("Failed to load image from: " + _url));
@@ -195,11 +217,6 @@ namespace Fuse.Controls.Native
 					Resolve(imageHandle);
 				}
 				ImageLoader._pendingeImages.Remove(_url);
-			}
-
-			ObjC.Object Download()
-			{
-				return Download(_url);
 			}
 
 			[Foreign(Language.ObjC)]
@@ -209,32 +226,48 @@ namespace Fuse.Controls.Native
 				return [UIImage imageWithData:data];
 			@}
 
-			public override void Dispose()
-			{
-				base.Dispose();
-				foreach(var p in _dispose)
-					p.Dispose();
-			}
 		}
 
 		extern(Android) class ImageHandlePromise : Promise<ImageHandle>
 		{
 
 			readonly string _url;
-			readonly List<Future<Java.Object>> _dispose = new List<Future<Java.Object>>();
+			Downloader _downloader;
 
 			public ImageHandlePromise(string url) : base(UpdateManager.Dispatcher)
 			{
 				ImageLoader._pendingeImages.Add(url, this);
 				_url = url;
-				var download = Promise<Java.Object>.Run(UpdateManager.Dispatcher, Download);
-				var then = download.Then(OnDone);
-				_dispose.Add(download);
-				_dispose.Add(then);
+				_downloader = new Downloader(url);
+				Promise<Java.Object>.Run(UpdateManager.Dispatcher, _downloader.Run).Then(OnDone);
 			}
 
-			void OnDone(Java.Object obj)
+			sealed class Downloader
 			{
+				readonly string _url;
+				public Java.Object Image;
+
+				public Downloader(string url) { _url = url; }
+
+				public Java.Object Run()
+				{
+					try
+					{
+						Image = Download(_url);
+					}
+					catch (Exception e)
+					{
+						Image = null;
+					}
+					return null;
+				}
+			}
+
+			void OnDone(Java.Object unused)
+			{
+				var obj = _downloader.Image;
+				_downloader.Image = null;
+				_downloader = null;
 				if (obj == null)
 				{
 					Reject(new Exception("Failed to load image from: " + _url));
@@ -246,11 +279,6 @@ namespace Fuse.Controls.Native
 					Resolve(imageHandle);
 				}
 				ImageLoader._pendingeImages.Remove(_url);
-			}
-
-			Java.Object Download()
-			{
-				return Download(_url);
 			}
 
 			[Foreign(Language.Java)]
@@ -272,12 +300,6 @@ namespace Fuse.Controls.Native
 				}
 			@}
 
-			public override void Dispose()
-			{
-				base.Dispose();
-				foreach(var p in _dispose)
-					p.Dispose();
-			}
 		}
 
 		public static void ReleaseHandle(ImageHandle handle)

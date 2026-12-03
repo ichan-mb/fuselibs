@@ -162,8 +162,10 @@ namespace Fuse.Controls.Native.Android
 			_imageView = Create(Handle);
 		}
 
+		bool _isDisposed;
 		public override void Dispose()
 		{
+			_isDisposed = true;
 			ImageHandle = null;
 			if (ImageSource != null && ImageSource is MultiDensityImageSource)
 			{
@@ -302,7 +304,10 @@ namespace Fuse.Controls.Native.Android
 
 		void OnImageLoaded(ImageHandle handle)
 		{
-			ImageHandle = handle;
+			if (_isDisposed)
+				handle.Dispose();
+			else
+				ImageHandle = handle;
 		}
 
 		void OnImageLoadFailed(Exception e)
