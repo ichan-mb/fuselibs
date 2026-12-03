@@ -128,10 +128,12 @@ namespace Fuse.Controls.Native.iOS
 			[[view layer] setAnchorPoint: { 0.0f, 0.0f }];
 		@}
 
+		bool _isDisposed;
 		public override void Dispose()
 		{
-			_uiImageView = null;
+			_isDisposed = true;
 			ImageHandle = null;
+			_uiImageView = null;
 			if (ImageSource != null && ImageSource is MultiDensityImageSource)
 			{
 				((MultiDensityImageSource)ImageSource).ActiveChanged -= OnMultiDensityImageSourceActiveChanged;
@@ -150,6 +152,7 @@ namespace Fuse.Controls.Native.iOS
 					ClearImage(_uiImageView);
 					_imageHandle.Dispose();
 					_imageHandle = null;
+					_uiImageHandle = null;
 				}
 
 				_imageHandle = value;
@@ -174,9 +177,14 @@ namespace Fuse.Controls.Native.iOS
 				ImageLoader.Load(http).Then(OnImageLoaded, OnImageLoadFailed);
 		}
 
+		// A load can end after the view is gone; its handle is then let go at once, or the image
+		// would stay pinned in the cache for good.
 		void OnImageLoaded(ImageHandle handle)
 		{
-			ImageHandle = handle;
+			if (_isDisposed)
+				handle.Dispose();
+			else
+				ImageHandle = handle;
 		}
 
 		void UpdateImage(MultiDensityImageSource multi)
