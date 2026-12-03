@@ -186,8 +186,8 @@ namespace Fuse.Resources
 		{
 			_loading = false;
 			_orientation = orientation;
-			SetTexture(texture);
 			SetBytes(bytes);
+			SetTexture(texture);
 		}
 
 		void FailureCallback(Exception e)
