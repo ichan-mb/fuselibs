@@ -97,6 +97,8 @@ namespace Fuse.Controls
 			_container.ParamChanged += OnContainerParamChanged;
 			_container.SourceChanged += OnContainerSourceChanged;
 			_container.SourceError += OnContainerSourceError;
+			// A native image view draws from the source's bytes, so the source needs no texture for it.
+			_container.DrawsNatively = VisualContext == VisualContext.Native;
 			_container.IsRooted = true;
 		}
 

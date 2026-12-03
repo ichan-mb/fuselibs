@@ -2,9 +2,12 @@ using Uno;
 using Uno.Graphics;
 using Uno.Collections;
 using Uno.UX;
+using Uno.Graphics.Utils;
+using Uno.Compiler.ExportTargetInterop;
 
 namespace Fuse.Resources
 {
+	[extern(ANDROID) Require("source.include", "uDroid/GLHelper.h")]
 	abstract class LoadingImageSource : ImageSource, IMemoryResource
 	{
 		protected enum CleanupReason
@@ -46,14 +49,30 @@ namespace Fuse.Resources
 		int2 _textureSize;
 		protected bool _loading;
 		protected bool _failed;
+		// Loaded: the bytes and the size are known, and the texture too unless only native views use it.
+		bool _ready;
+		// The name the bytes were loaded as: the texture decoder picks PNG or JPEG by it.
+		string _name;
+		bool _textureWanted;
 
 		internal new bool TestIsClean
 		{
-			get { return _texture == null && !_loading; }
+			get { return !_ready && !_loading; }
+		}
+
+		/** Whether a load should decode a texture. Not while the image is only shown by native views,
+			which draw it from its bytes, until something asks for the texture. */
+		protected bool NeedsTexture
+		{
+			get { return _textureWanted || !HasNativeUse; }
 		}
 
 		public override texture2D GetTexture()
 		{
+			_textureWanted = true;
+			if (_texture == null && _ready)
+				DecodeTexture();
+
 			if (_texture != null)
 			{
 				MarkUsed();
@@ -62,6 +81,41 @@ namespace Fuse.Resources
 
 			Load();
 			return _texture;
+		}
+
+		// The image was loaded for native views only, and now something draws it.
+		void DecodeTexture()
+		{
+			try
+			{
+				MakeContextCurrent();
+				_texture = TextureLoader.Load2D(_name, _bytes);
+			}
+			catch (Exception e)
+			{
+				Cleanup(CleanupReason.Failed);
+				OnError("Loading image texture failed. " + e.Message, e);
+			}
+		}
+
+		/** Makes a GL context current for decoding a texture outside the draw stage. */
+		protected static void MakeContextCurrent()
+		{
+			if defined(Android)
+			{
+				// HACK: make sure we have a current context!
+				if (UpdateManager.CurrentStage != UpdateStage.Draw)
+				@{
+					try
+					{
+						GLHelper::SwapBackToBackgroundSurface();
+					}
+					catch (const uBase::Exception &e)
+					{
+						U_THROW(@{Uno.Exception(string):new(uString::Utf8(e.what()))});
+					}
+				@}
+			}
 		}
 
 		public override byte[] GetBytes()
@@ -108,6 +162,7 @@ namespace Fuse.Resources
 				_bytes = null;
 			}
 			_textureSize = int2(0);
+			_ready = false;
 			_loading = false;
 			_failed = reason == CleanupReason.Failed;
 
@@ -121,12 +176,18 @@ namespace Fuse.Resources
 				OnChanged();
 		}
 
-		protected bool IsLoaded { get { return _texture != null; } }
+		protected bool IsLoaded { get { return _ready; } }
 
-		protected void SetTexture( texture2D texture )
+		/** Sets the loaded image: its bytes, as loaded from `name`, and its texture, or only its size
+			when it was loaded without one (see `NeedsTexture`). The bytes are set before the listeners
+			are told, so they can read them (a native image view does). */
+		protected void SetImage( string name, byte[] bytes, texture2D texture, int2 pixelSize )
 		{
+			_name = name;
+			_bytes = bytes;
 			_texture = texture;
-			_textureSize = texture.Size;
+			_textureSize = texture != null ? texture.Size : pixelSize;
+			_ready = true;
 
 			if (!_inDisposal)
 			{
@@ -137,16 +198,11 @@ namespace Fuse.Resources
 			OnChanged();
 		}
 
-		protected void SetBytes( byte[] bytes )
-		{
-			_bytes = bytes;
-		}
-
 		public override ImageSourceState State
 		{
 			get
 			{
-				if (_texture != null)
+				if (_ready)
 					return ImageSourceState.Ready;
 				if (_failed)
 					return ImageSourceState.Failed;
@@ -176,7 +232,7 @@ namespace Fuse.Resources
 			get
 			{
 				//must trigger load on Size request, since 0-layout size may result in GetTexture never being called
-				if (_texture == null)
+				if (!_ready)
 					Load();
 				MarkUsed();
 				return _textureSize;

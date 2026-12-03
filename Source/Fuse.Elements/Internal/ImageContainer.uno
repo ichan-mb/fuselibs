@@ -220,6 +220,11 @@ namespace Fuse.Internal
 				_source.Unpin();
 				_sourcePinned = false;
 			}
+			if (_nativeUse)
+			{
+				_source.RemoveNativeUse();
+				_nativeUse = false;
+			}
 			_source = null;
 		}
 
@@ -279,7 +284,22 @@ namespace Fuse.Internal
 					_source.Unpin();
 				_sourcePinned = on;
 			}
+
+			bool native = _isRooted && DrawsNatively;
+			if (native != _nativeUse)
+			{
+				if (native)
+					_source.AddNativeUse();
+				else
+					_source.RemoveNativeUse();
+				_nativeUse = native;
+			}
 		}
+
+		bool _nativeUse;
+		/** The element shows the image in a native view, from the source's bytes, and does not draw its texture.
+			Set it before the element is rooted. */
+		public bool DrawsNatively { get; set; }
 
 		ResampleMode _resampleMode = ResampleMode.Linear;
 		public ResampleMode ResampleMode
