@@ -132,6 +132,11 @@ namespace Fuse.Controls
 				return;
 			}
 
+			// Before pinning: a native shape draws an image fill from its bytes, so it loads without a texture.
+			var imageFill = f as ImageFill;
+			if (imageFill != null && _fillsDrawNatively)
+				imageFill.AddNativeUse();
+
 			f.Pin();
 			AddDrawCost(1);
 
@@ -157,6 +162,10 @@ namespace Fuse.Controls
 
 			f.Unpin();
 			RemoveDrawCost(1);
+
+			var imageFill = f as ImageFill;
+			if (imageFill != null && _fillsDrawNatively)
+				imageFill.RemoveNativeUse();
 
 			if (f is DynamicBrush)
 			{
@@ -341,9 +350,13 @@ namespace Fuse.Controls
 		//internal and not protected since DrawObjectWatcher is an internal class
 		internal DrawObjectWatcher Watcher { get { return _watcher; } }
 
+		// Whether the fills were added while drawn natively: kept until they are removed.
+		bool _fillsDrawNatively;
+
 		protected override void OnRooted()
 		{
 			base.OnRooted();
+			_fillsDrawNatively = VisualContext == VisualContext.Native;
 			if (_strokes != null)
 			{
 				for (int i=0; i < _strokes.Count; ++i)

@@ -297,9 +297,20 @@ namespace Fuse.Internal
 		}
 
 		bool _nativeUse;
-		/** The element shows the image in a native view, from the source's bytes, and does not draw its texture.
-			Set it before the element is rooted. */
-		public bool DrawsNatively { get; set; }
+		bool _drawsNatively;
+		/** The owner shows the image natively, from the source's bytes, and does not draw its texture.
+			Set it before the owner is rooted, so the source loads without one. */
+		public bool DrawsNatively
+		{
+			get { return _drawsNatively; }
+			set
+			{
+				if (_drawsNatively == value)
+					return;
+				_drawsNatively = value;
+				CheckPinning();
+			}
+		}
 
 		ResampleMode _resampleMode = ResampleMode.Linear;
 		public ResampleMode ResampleMode

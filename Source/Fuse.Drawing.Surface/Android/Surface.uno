@@ -103,21 +103,28 @@ namespace Fuse.Drawing
 
 		Dictionary<Brush, Java.Object> _imageBrushes = new Dictionary<Brush,Java.Object>();
 
+		static bool IsStillLoading(ImageFill fill)
+		{
+			var src = fill.Source;
+			return src == null || src.State == Fuse.Resources.ImageSourceState.Loading ||
+				src.State == Fuse.Resources.ImageSourceState.Pending;
+		}
+
 		void PrepareImageFill( ImageFill fill )
 		{
 			var src = fill.Source;
+			// Drawn from the bytes, not a texture. None yet: still loading, prepared again once loaded.
+			var bytes = src == null ? null : src.GetBytes();
+			if (bytes == null)
+				return;
+
 			if (src.PixelSize.X == 0 || src.PixelSize.Y == 0)
 			{
 				Fuse.Diagnostics.UserError( "Recieved an image with no width or height", src.PixelSize );
 				return;
 			}
 
-			var tex = src.GetTexture();
-			//probably still loading
-			if (tex == null)
-				return;
-
-			_imageBrushes[fill] = PrepareImageFillImpl(fill);
+			_imageBrushes[fill] = CreateNativeImage(bytes);
 		}
 
 		protected Java.Object PrepareImageFillImpl( ImageFill img )
@@ -188,7 +195,9 @@ namespace Fuse.Drawing
 				Java.Object image;
 				if (!_imageBrushes.TryGetValue( fill, out image ) )
 				{
-					Fuse.Diagnostics.InternalError( "Unprepared ImageFill", fill );
+					// Not loaded yet: nothing to draw until it is, and then it is prepared again.
+					if (!IsStillLoading(imageFill))
+						Fuse.Diagnostics.InternalError( "Unprepared ImageFill", fill );
 					return;
 				}
 
