@@ -182,12 +182,13 @@ namespace Fuse.Resources
 			}
 		}
 
+		// The bytes first: SetTexture tells the listeners, which may read them (a native image view).
 		void SuccessCallback(texture2D texture, byte[] bytes, ImageOrientation orientation)
 		{
 			_loading = false;
 			_orientation = orientation;
-			SetTexture(texture);
 			SetBytes(bytes);
+			SetTexture(texture);
 		}
 
 		void FailureCallback(Exception e)
