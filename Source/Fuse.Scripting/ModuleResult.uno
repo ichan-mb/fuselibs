@@ -110,7 +110,6 @@ namespace Fuse.Scripting
 			lock (_invalidateCallbacks)
 			{
 				callbacks = _invalidateCallbacks.ToArray();
-				lock (_invalidateCallbacks)
 				_invalidateCallbacks.Clear();
 			}
 
@@ -147,7 +146,8 @@ namespace Fuse.Scripting
 					module.RemoveDependency(_invalidate);
 				_requiredModules.Clear();
 			}
-			_invalidateCallbacks.Clear();
+			lock (_invalidateCallbacks)
+				_invalidateCallbacks.Clear();
 
 			if (_object.ContainsKey("disposed"))
 			{
