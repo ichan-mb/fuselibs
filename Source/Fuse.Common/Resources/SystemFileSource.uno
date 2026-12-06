@@ -14,5 +14,15 @@ namespace Fuse.Resources
 		{
 			return File.OpenRead(Name);
 		}
+
+		public override byte[] ReadAllBytes()
+		{
+			return Uno.IO.File.ReadAllBytes(Name);
+		}
+
+		public override string ReadAllText()
+		{
+			return Uno.IO.File.ReadAllText(Name);
+		}
 	}
 }

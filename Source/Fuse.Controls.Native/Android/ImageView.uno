@@ -82,6 +82,7 @@ namespace Fuse.Controls.Native.Android
 					((MultiDensityImageSource)ImageSource).ActiveChanged -= OnMultiDensityImageSourceActiveChanged;
 
 				_imageSource = value;
+				Follow(null);
 				if (value == null)
 					return;
 
@@ -162,8 +163,11 @@ namespace Fuse.Controls.Native.Android
 			_imageView = Create(Handle);
 		}
 
+		bool _isDisposed;
 		public override void Dispose()
 		{
+			_isDisposed = true;
+			Follow(null);
 			ImageHandle = null;
 			if (ImageSource != null && ImageSource is MultiDensityImageSource)
 			{
@@ -181,7 +185,7 @@ namespace Fuse.Controls.Native.Android
 			else
 			{
 				var imagePos = (int2)Math.Ceil(origin * density);
-				var imageScale = scale * density;
+				var imageScale = scale * density * PointsPerPixel();
 				UpdateImageTransform(
 					_imageView,
 					imagePos.X,
@@ -189,6 +193,21 @@ namespace Fuse.Controls.Native.Android
 					imageScale.X,
 					imageScale.Y);
 			}
+		}
+
+		// The matrix works on the bitmap's pixels, while Image's scale is relative to its size in
+		// points: a 48 px file with Density="2" is 24 points, half a point per pixel.
+		float2 PointsPerPixel()
+		{
+			var source = ImageSource;
+			if (source != null)
+			{
+				var size = source.Size;
+				var pixels = source.PixelSize;
+				if (size.X > 0 && size.Y > 0 && pixels.X > 0 && pixels.Y > 0)
+					return size / float2(pixels.X, pixels.Y);
+			}
+			return float2(1.0f);
 		}
 
 		IDisposable _imageHandle;
@@ -283,7 +302,43 @@ namespace Fuse.Controls.Native.Android
 		void UpdateImage(HttpImageSource http)
 		{
 			if (_isLoad)
-				ImageLoader.Load(http).Then(OnImageLoaded, OnImageLoadFailed);
+				Follow(http);
+		}
+
+		HttpImageSource _http;
+		void Follow(HttpImageSource http)
+		{
+			if (_http == http)
+				return;
+			if (_http != null)
+				_http.Changed -= OnHttpChanged;
+			_http = http;
+			if (_http != null)
+			{
+				_http.Changed += OnHttpChanged;
+				OnHttpChanged(_http, EventArgs.Empty);
+			}
+		}
+
+		void OnHttpChanged(object sender, EventArgs args)
+		{
+			if (_isDisposed || _http == null)
+				return;
+			var state = _http.State;
+			if (state == ImageSourceState.Failed)
+				ImageHandle = null;
+			else if (state == ImageSourceState.Ready && !Shows(_http.Url))
+			{
+				var bytes = _http.GetBytes();
+				if (bytes != null)
+					ImageHandle = ImageLoader.Load(_http.Url, bytes);
+			}
+		}
+
+		bool Shows(string url)
+		{
+			var shown = _imageHandle as ImageHandle;
+			return shown != null && shown.Name == url;
 		}
 
 		void UpdateImage(MultiDensityImageSource multi)
@@ -298,16 +353,6 @@ namespace Fuse.Controls.Native.Android
 				else
 					throw new Exception(active + " not supported in native context");
 			}
-		}
-
-		void OnImageLoaded(ImageHandle handle)
-		{
-			ImageHandle = handle;
-		}
-
-		void OnImageLoadFailed(Exception e)
-		{
-			ImageHandle = null;
 		}
 
 		float2 MeasureImage()
