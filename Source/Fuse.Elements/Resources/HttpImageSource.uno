@@ -74,6 +74,7 @@ namespace Fuse.Resources
 		public MemoryPolicy Policy { get { return _proxy.Policy; } set { _proxy.Policy = value; } }
 		protected override void OnPinChanged() {  _proxy.OnPinChanged(); }
 		internal override void OnNativeUseChanged() { _proxy.OnNativeUseChanged(); }
+		internal override void OnListenersChanged() { _proxy.OnListenersChanged(); }
 
 		public override ImageOrientation Orientation { get { return _proxy.Orientation; } }
 		public override float2 Size { get { return _proxy.Size; } }

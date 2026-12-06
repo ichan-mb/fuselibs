@@ -42,8 +42,34 @@ namespace Fuse.Resources
 		ProxyImageSource _proxy;
 		public MultiDensityImageSource()
 		{
-			_sources = new ObservableList<ImageSource>(OnImageAdded, OnImageRemoved);
+			var listener = new SourcesListener(this);
+			_sources = new ObservableList<ImageSource>(listener.Added, listener.Removed);
 			_proxy = new ProxyImageSource(this);
+		}
+
+		class SourcesListener
+		{
+			[WeakReference]
+			readonly MultiDensityImageSource _owner;
+
+			public SourcesListener(MultiDensityImageSource owner)
+			{
+				_owner = owner;
+			}
+
+			public void Added(ImageSource img)
+			{
+				var owner = _owner;
+				if (owner != null)
+					owner.OnImageAdded(img);
+			}
+
+			public void Removed(ImageSource img)
+			{
+				var owner = _owner;
+				if (owner != null)
+					owner.OnImageRemoved(img);
+			}
 		}
 
 		internal event Action ActiveChanged;
@@ -143,6 +169,8 @@ namespace Fuse.Resources
 		{
 			_proxy.OnNativeUseChanged();
 		}
+
+		internal override void OnListenersChanged() { _proxy.OnListenersChanged(); }
 
 		public override float2 Size
 		{

@@ -10,22 +10,62 @@ namespace Fuse.Resources
 {
 	static class FileImageSourceCache
 	{
-		static Dictionary<FileSource,WeakReference<FileImageSourceImpl>> _cache =
-			new Dictionary<FileSource,WeakReference<FileImageSourceImpl>>();
+		static Dictionary<int,List<WeakReference<FileImageSourceImpl>>> _cache =
+			new Dictionary<int,List<WeakReference<FileImageSourceImpl>>>();
+
 		static public FileImageSourceImpl GetFileSource(FileSource file, int2 targetSize)
 		{
-			WeakReference<FileImageSourceImpl> value = null;
-			if(_cache.TryGetValue(file, out value))
+			var hash = file.GetHashCode();
+			List<WeakReference<FileImageSourceImpl>> list;
+			if (!_cache.TryGetValue(hash, out list))
+			{
+				list = new List<WeakReference<FileImageSourceImpl>>();
+				_cache.Add(hash, list);
+			}
+
+			for (int i = list.Count - 1; i >= 0; i--)
 			{
 				FileImageSourceImpl his;
-				if(value.TryGetTarget(out his))
+				if (!list[i].TryGetTarget(out his))
+					list.RemoveAt(i);
+				else if (his.File.Equals(file) && his.TargetSize == targetSize)
+				{
+					his.ReloadIfFileChanged();
 					return his;
-				_cache.Remove(file);
+				}
+			}
+
+			if (_cache.Count >= _pruneAt)
+			{
+				Prune();
+				_pruneAt = Math.Max(16, _cache.Count * 2);
+				if (!_cache.ContainsKey(hash))
+					_cache.Add(hash, list);
 			}
 
 			var nv = new FileImageSourceImpl(file, targetSize);
-			_cache.Add(file, new WeakReference<FileImageSourceImpl>(nv));
+			list.Add(new WeakReference<FileImageSourceImpl>(nv));
 			return nv;
+		}
+
+		static int _pruneAt = 16;
+		static void Prune()
+		{
+			var dead = new List<int>();
+			foreach (var e in _cache)
+			{
+				var list = e.Value;
+				for (int i = list.Count - 1; i >= 0; i--)
+				{
+					FileImageSourceImpl his;
+					if (!list[i].TryGetTarget(out his))
+						list.RemoveAt(i);
+				}
+				if (list.Count == 0)
+					dead.Add(e.Key);
+			}
+			foreach (var k in dead)
+				_cache.Remove(k);
 		}
 	}
 
@@ -130,6 +170,7 @@ namespace Fuse.Resources
 		}
 		protected override void OnPinChanged() {  _proxy.OnPinChanged(); }
 		internal override void OnNativeUseChanged() { _proxy.OnNativeUseChanged(); }
+		internal override void OnListenersChanged() { _proxy.OnListenersChanged(); }
 		public override ImageOrientation Orientation { get { return _proxy.Orientation; } }
 		public override float2 Size { get { return _proxy.Size; } }
 		public override int2 PixelSize { get { return _proxy.PixelSize; } }
@@ -164,17 +205,62 @@ namespace Fuse.Resources
 
 			_file = file;
 			_targetSize = targetSize;
-			_file.DataChanged += OnDataChanged;
+			_fileListener = new FileListener(this);
+			_file.DataChanged += _fileListener.OnDataChanged;
 		}
 
 		~FileImageSourceImpl()
 		{
-			_file.DataChanged -= OnDataChanged;
+			_file.DataChanged -= _fileListener.OnDataChanged;
 		}
 
-		void OnDataChanged(object s, object a)
+		FileListener _fileListener;
+		class FileListener
 		{
-			Reload();
+			[WeakReference]
+			FileImageSourceImpl _impl;
+			public FileListener(FileImageSourceImpl impl) { _impl = impl; }
+			public void OnDataChanged(object s, object a)
+			{
+				var impl = _impl;
+				if (impl != null)
+					impl.Reload();
+			}
+		}
+
+		string _loadedStamp;
+
+		string FileStamp()
+		{
+			if (_file is BundleFileSource)
+				return null;
+			try
+			{
+				var info = new Uno.IO.FileInfo(_file.Name);
+				if (!info.Exists)
+					return null;
+				return info.LastWriteTimeUtc.ToString() + "/" + info.Length;
+			}
+			catch (Exception)
+			{
+				return null;
+			}
+		}
+
+		internal int2 TargetSize { get { return _targetSize; } }
+
+		internal void ReloadIfFileChanged()
+		{
+			if (State == ImageSourceState.Failed)
+			{
+				Reload();
+				return;
+			}
+			if (_loadedStamp == null || !IsLoaded)
+				return;
+			var stamp = FileStamp();
+			if (stamp != null && stamp != _loadedStamp)
+				Reload();
 		}
 
 		public void SyncLoad()
@@ -185,6 +271,7 @@ namespace Fuse.Resources
 				return;
 			}
 
+			_loadedStamp = FileStamp();
 			try
 			{
 				var data = _file.ReadAllBytes();
@@ -220,6 +307,7 @@ namespace Fuse.Resources
 			}
 
 			_loading = true;
+			_loadedStamp = FileStamp();
 			var imageBackgroundLoad = new ImageBackgroundLoad(_file, _targetSize, SuccessCallback, FailureCallback);
 			imageBackgroundLoad.MakeTexture = NeedsTexture;
 			imageBackgroundLoad.Dispatch();
