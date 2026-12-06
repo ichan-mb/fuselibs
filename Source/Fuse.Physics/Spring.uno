@@ -6,6 +6,7 @@ namespace Fuse.Physics
 	*/
 	public class Spring: Behavior, IRule
 	{
+		[Uno.WeakReference]
 		Visual _target;
 		Body _targetBody;
 		public Visual Target
