@@ -54,13 +54,17 @@ namespace Fuse.Drawing
 
 		public override bool IsCompletelyTransparent { get { return base.IsCompletelyTransparent || Color.W == 0; } }
 
-		static float Box(float2 p, float2 b)
+		// Public because the draw code that calls these is generated in the package that draws the
+		// brush (Fuse.Controls), which cannot see private members (E4040).
+		/** @hide */
+		public static float Box(float2 p, float2 b)
 		{
 			float2 d = Math.Abs(p) - b;
 			return Math.Min( Math.Max(d.X, d.Y), 0.0f) + Vector.Length(Math.Max(d, 0.0f));
 		}
 
-		static float2 Rep(float2 p, float2 c)
+		/** @hide */
+		public static float2 Rep(float2 p, float2 c)
 		{
 			return Math.Mod(p, c) - 0.5f * c;
 		}
