@@ -59,12 +59,25 @@ namespace Fuse
 
 		public override byte[] ReadAllBytes()
 		{
-			return Uno.IO.File.ReadAllBytes(_path);
+			using (var stream = OpenRead())
+			{
+				var result = new byte[(int)stream.Length];
+				int read = 0;
+				while (read < result.Length)
+				{
+					var n = stream.Read(result, read, result.Length - read);
+					if (n <= 0)
+						throw new Uno.IO.IOException("Unexpected end of file: " + _path);
+					read += n;
+				}
+				return result;
+			}
 		}
 
 		public override string ReadAllText()
 		{
-			return Uno.IO.File.ReadAllText(_path);
+			using (var stream = OpenRead())
+				return new Uno.IO.StreamReader(stream).ReadToEnd();
 		}
 
 		public override bool Equals(object o)

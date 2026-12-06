@@ -17,12 +17,25 @@ namespace Fuse.Resources
 
 		public override byte[] ReadAllBytes()
 		{
-			return Uno.IO.File.ReadAllBytes(Name);
+			using (var stream = OpenRead())
+			{
+				var result = new byte[(int)stream.Length];
+				int read = 0;
+				while (read < result.Length)
+				{
+					var n = stream.Read(result, read, result.Length - read);
+					if (n <= 0)
+						throw new IOException("Unexpected end of file: " + Name);
+					read += n;
+				}
+				return result;
+			}
 		}
 
 		public override string ReadAllText()
 		{
-			return Uno.IO.File.ReadAllText(Name);
+			using (var stream = OpenRead())
+				return new StreamReader(stream).ReadToEnd();
 		}
 	}
 }
