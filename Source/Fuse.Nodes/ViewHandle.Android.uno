@@ -129,13 +129,14 @@ namespace Fuse.Controls.Native
 			ClearShadow();
 		}
 
-		public bool SetShadow(float4 color, float2 offset, float radius)
+		public bool SetShadow(float4 color, float2 offset, float radius, float spread)
 		{
 			var argb = ((int)(color.W * 255.0f + 0.5f) << 24)
 				| ((int)(color.X * 255.0f + 0.5f) << 16)
 				| ((int)(color.Y * 255.0f + 0.5f) << 8)
 				| (int)(color.Z * 255.0f + 0.5f);
-			return SetShadowImpl(argb, offset.X, offset.Y, radius / 2.0f);
+			var spreadFactor = 1.0f / Math.Max(1.0f - spread, 1e-4f);
+			return SetShadowImpl(argb, offset.X, offset.Y, radius / 2.0f, spreadFactor * spreadFactor);
 		}
 
 		public Func<object, ViewHandle> ResolveView;
@@ -254,9 +255,9 @@ namespace Fuse.Controls.Native
 		@}
 
 		[Foreign(Language.Java)]
-		bool SetShadowImpl(int color, float dx, float dy, float sigma)
+		bool SetShadowImpl(int color, float dx, float dy, float sigma, float spreadScale)
 		@{
-			return com.fuse.android.views.ViewGroup.setShadow((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, color, dx, dy, sigma);
+			return com.fuse.android.views.ViewGroup.setShadow((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, color, dx, dy, sigma, spreadScale);
 		@}
 
 		[Foreign(Language.Java)]

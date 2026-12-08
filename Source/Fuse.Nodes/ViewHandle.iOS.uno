@@ -133,9 +133,10 @@ namespace Fuse.Controls.Native
 			ClearShadow();
 		}
 
-		public bool SetShadow(float4 color, float2 offset, float radius)
+		public bool SetShadow(float4 color, float2 offset, float radius, float spread)
 		{
-			SetShadowImpl(color.X, color.Y, color.Z, color.W, offset.X, offset.Y, radius);
+			var scale = 1.0f / Math.Max(1.0f - spread, 1e-4f);
+			SetShadowImpl(color.X, color.Y, color.Z, Math.Min(1.0f, color.W * scale), offset.X, offset.Y, radius);
 			return true;
 		}
 
@@ -240,6 +241,16 @@ namespace Fuse.Controls.Native
 			mask.contentsGravity = kCAGravityResize;
 			mask.frame = view.bounds;
 			view.layer.mask = mask;
+			if (mode == 2)
+			{
+				CALayer* overlay = [CALayer layer];
+				overlay.name = @"fuseMaskOverlay";
+				overlay.contents = (__bridge id)cgImage;
+				overlay.contentsGravity = kCAGravityResize;
+				overlay.frame = view.bounds;
+				overlay.compositingFilter = @"multiplyBlendMode";
+				[view.layer addSublayer:overlay];
+			}
 			return true;
 		@}
 
@@ -330,6 +341,11 @@ namespace Fuse.Controls.Native
 			view.layer.shadowOpacity = 0;
 			view.layer.filters = nil;
 			view.layer.mask = nil;
+			for (CALayer* sublayer in [view.layer.sublayers copy])
+			{
+				if ([sublayer.name isEqualToString:@"fuseMaskOverlay"])
+					[sublayer removeFromSuperlayer];
+			}
 		@}
 
 		[Foreign(Language.ObjC)]
@@ -482,7 +498,14 @@ namespace Fuse.Controls.Native
 			[view setCenter: CGPointZero];
 			[view setFrame: { { 0.0f, 0.0f }, { w, h } } ];
 			if (view.layer.mask != nil)
+			{
 				view.layer.mask.frame = view.bounds;
+				for (CALayer* sublayer in view.layer.sublayers)
+				{
+					if ([sublayer.name isEqualToString:@"fuseMaskOverlay"])
+						sublayer.frame = view.bounds;
+				}
+			}
 
 			if ([[view superview] isKindOfClass:[UIScrollView class]])
 			{
@@ -508,7 +531,14 @@ namespace Fuse.Controls.Native
 			[view setCenter: CGPointZero];
 			[view setFrame: { { 0.0f, 0.0f }, { w, h } } ];
 			if (view.layer.mask != nil)
+			{
 				view.layer.mask.frame = view.bounds;
+				for (CALayer* sublayer in view.layer.sublayers)
+				{
+					if ([sublayer.name isEqualToString:@"fuseMaskOverlay"])
+						sublayer.frame = view.bounds;
+				}
+			}
 
 			if ([[view superview] isKindOfClass:[UIScrollView class]])
 			{
