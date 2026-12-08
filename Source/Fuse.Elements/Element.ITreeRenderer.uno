@@ -133,11 +133,18 @@ namespace Fuse.Elements
 				t.RootingStarted(this);
 		}
 
+		bool _nativeEffectsApplied;
 		void NotifyTreeRendererEffectsChanged()
 		{
+			if (!HasEffects && !_nativeEffectsApplied)
+				return;
+
 			var t = TreeRenderer as INativeEffectsTreeRenderer;
 			if (t != null)
+			{
+				_nativeEffectsApplied = HasEffects;
 				t.EffectsChanged(this);
+			}
 		}
 
 		void NotifyTreeRendererRooted()

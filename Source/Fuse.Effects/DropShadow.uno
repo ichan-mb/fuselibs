@@ -136,7 +136,7 @@ namespace Fuse.Effects
 		{
 			if (!Active)
 				return true;
-			return target.SetShadow(Color, Offset, Size);
+			return target.SetShadow(Color, Offset, Size, Spread);
 		}
 
 		public sealed override VisualBounds ModifyRenderBounds(VisualBounds inBounds)
