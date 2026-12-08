@@ -509,6 +509,8 @@ namespace Fuse.Triggers
 			else
 			{
 				BypassSeek(p, d);
+				if (p >= 1 && d == AnimationVariant.Forward && AutoRelease)
+					UpdateManager.AddDeferredAction(_group.ReleasePage);
 			}
 		}
 	}
