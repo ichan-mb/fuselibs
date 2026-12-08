@@ -1,0 +1,8 @@
+<Panel ux:Class="UX.Navigator.InterruptedRelease">
+	<Router ux:Name="router" IsMasterRouter="false"/>
+
+	<Navigator ux:Name="nav" DefaultPath="Home">
+		<Page ux:Name="Home" />
+		<Page Reuse="None" ux:Template="One" PrepareBusy="None"/>
+	</Navigator>
+</Panel>

@@ -122,6 +122,37 @@ namespace Fuse.Navigation.Test
 			}
 		}
 
+		int CountPages(Navigator nav)
+		{
+			var n = 0;
+			for (var c = nav.FirstChild<Page>(); c != null; c = c.NextSibling<Page>())
+				n++;
+			return n;
+		}
+
+		[Test]
+		public void InterruptedRelease()
+		{
+			var p = new UX.Navigator.InterruptedRelease();
+			using (var root = TestRootPanel.CreateWithChild(p))
+			{
+				root.StepFrame(2);
+				for (int i = 0; i < 6; ++i)
+				{
+					p.router.Push( new Route("One", "" + i));
+					root.PumpDeferred();
+					root.StepFrame(0.1f);
+					p.router.GoBack();
+					root.PumpDeferred();
+					root.StepFrame(0.1f);
+				}
+				root.StepFrame(2);
+				root.PumpDeferred();
+				root.StepFrame(2);
+				Assert.AreEqual(1, CountPages(p.nav));
+			}
+		}
+
 		[Test]
 		public void ReuseRemoved()
 		{
