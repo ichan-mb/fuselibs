@@ -139,7 +139,12 @@ namespace Fuse.Controls.Native
 
 		public bool SetBlur(float sigma)
 		{
-			return SetBlurImpl(sigma);
+			return AddFilter("gaussianBlur", "inputRadius", sigma);
+		}
+
+		public bool SetColorMatrix(float[] matrix)
+		{
+			return AddColorMatrixFilter(matrix);
 		}
 
 		static int _maskImageCount;
@@ -202,7 +207,7 @@ namespace Fuse.Controls.Native
 		@}
 
 		[Foreign(Language.ObjC)]
-		bool SetBlurImpl(float sigma)
+		bool AddFilter(string type, string key, float value)
 		@{
 			static Class filterClass = nil;
 			static SEL filterSelector = nil;
@@ -228,13 +233,56 @@ namespace Fuse.Controls.Native
 			if (filterClass == nil)
 				return false;
 
-			id filter = ((id (*)(id, SEL, id))objc_msgSend)(filterClass, filterSelector, @"gaussianBlur");
+			id filter = ((id (*)(id, SEL, id))objc_msgSend)(filterClass, filterSelector, type);
 			if (filter == nil)
 				return false;
 
 			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
-			[filter setValue:[NSNumber numberWithFloat:sigma] forKey:@"inputRadius"];
-			view.layer.filters = @[filter];
+			[filter setValue:[NSNumber numberWithFloat:value] forKey:key];
+			NSArray* filters = view.layer.filters != nil ? view.layer.filters : @[];
+			view.layer.filters = [filters arrayByAddingObject:filter];
+			return true;
+		@}
+
+		[Foreign(Language.ObjC)]
+		bool AddColorMatrixFilter(float[] m)
+		@{
+			static Class filterClass = nil;
+			static SEL filterSelector = nil;
+			if (filterClass == nil)
+			{
+				UIVisualEffectView* effectView = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleRegular]];
+				for (UIView* subview in effectView.subviews)
+				{
+					if ([[NSStringFromClass([subview class]) lowercaseString] containsString:@"backdrop"])
+					{
+						id existing = subview.layer.filters.firstObject;
+						NSString* selectorName = [[[@[@"Type:", @"With", @"filter"] reverseObjectEnumerator] allObjects] componentsJoinedByString:@""];
+						SEL selector = NSSelectorFromString(selectorName);
+						if (existing != nil && [[existing class] respondsToSelector:selector])
+						{
+							filterClass = [existing class];
+							filterSelector = selector;
+						}
+						break;
+					}
+				}
+			}
+			if (filterClass == nil)
+				return false;
+
+			id filter = ((id (*)(id, SEL, id))objc_msgSend)(filterClass, filterSelector, @"colorMatrix");
+			if (filter == nil)
+				return false;
+
+			float values[20];
+			for (int i = 0; i < 20; i++)
+				values[i] = [m[i] floatValue];
+			NSValue* matrix = [NSValue valueWithBytes:values objCType:"{CAColorMatrix=ffffffffffffffffffff}"];
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			[filter setValue:matrix forKey:@"inputColorMatrix"];
+			NSArray* filters = view.layer.filters != nil ? view.layer.filters : @[];
+			view.layer.filters = [filters arrayByAddingObject:filter];
 			return true;
 		@}
 

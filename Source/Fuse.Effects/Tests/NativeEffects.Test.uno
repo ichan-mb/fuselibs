@@ -22,8 +22,15 @@ namespace Fuse.Effects.Test
 		public float BlurSigma;
 		public FileSource MaskFile;
 		public int MaskMode = -1;
+		public float[] ColorMatrix;
 
 		public void ClearEffects() { Clears++; }
+
+		public bool SetColorMatrix(float[] matrix)
+		{
+			ColorMatrix = matrix;
+			return true;
+		}
 
 		public bool SetMask(FileSource file, int mode)
 		{
@@ -177,11 +184,46 @@ namespace Fuse.Effects.Test
 		}
 
 		[Test]
+		public void DesaturateAndDuotoneMatrices()
+		{
+			var host = new NativeEffectsRenderer();
+			var r = new Rectangle();
+			var desaturate = new Desaturate();
+			desaturate.Amount = 1;
+			r.Children.Add(desaturate);
+			host.Children.Add(r);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				var target = new RecordingEffectTarget();
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(0.299f, target.ColorMatrix[0], 1e-4f);
+				Assert.AreEqual(0.587f, target.ColorMatrix[1], 1e-4f);
+				Assert.AreEqual(0.114f, target.ColorMatrix[5 + 2], 1e-4f);
+				Assert.AreEqual(1, target.ColorMatrix[15 + 3]);
+
+				desaturate.Amount = 0;
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(1, target.ColorMatrix[0], 1e-4f);
+				Assert.AreEqual(0, target.ColorMatrix[1], 1e-4f);
+			}
+
+			var duotone = new Duotone();
+			duotone.Light = float3(0, 1, 0);
+			duotone.Shadow = float3(0, 0, 1);
+			var m = NativeColorMatrix.Duotone(duotone.Shadow, duotone.Light, 1);
+			Assert.AreEqual(0, m[4], 1e-4f);
+			Assert.AreEqual(0, m[9], 1e-4f);
+			Assert.AreEqual(1, m[14], 1e-4f);
+			Assert.AreEqual(0.299f * -1, m[10], 1e-4f);
+		}
+
+		[Test]
 		public void UnsupportedEffectReports()
 		{
 			var host = new NativeEffectsRenderer();
 			var r = new Rectangle();
-			r.Children.Add(new Desaturate());
+			r.Children.Add(new Halftone());
 			host.Children.Add(r);
 
 			using (var dg = new RecordDiagnosticGuard())

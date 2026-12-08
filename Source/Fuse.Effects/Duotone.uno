@@ -2,6 +2,7 @@ using Uno;
 using Uno.Graphics;
 using Uno.UX;
 
+using Fuse.Controls.Native;
 using Fuse.Nodes;
 
 namespace Fuse.Effects
@@ -70,6 +71,11 @@ namespace Fuse.Effects
 		}
 
 
+
+		public override bool ApplyNative(INativeEffectTarget target)
+		{
+			return target.SetColorMatrix(NativeColorMatrix.Duotone(_shadow, _light, Amount));
+		}
 
 		protected override void OnRender(DrawContext dc, Rect elementRect)
 		{
