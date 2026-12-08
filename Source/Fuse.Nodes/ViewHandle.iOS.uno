@@ -11,6 +11,7 @@ namespace Fuse.Controls.Native
 	[Require("source.include", "iOS/CanvasViewGroup.h")]
 	[Require("source.include", "CoreGraphics/CoreGraphics.h")]
 	[Require("source.include", "QuartzCore/QuartzCore.h")]
+	[Require("source.include", "objc/message.h")]
 	extern(iOS) public class ViewHandle : IDisposable, INativeEffectTarget
 	{
 		public enum InputMode
@@ -137,14 +138,52 @@ namespace Fuse.Controls.Native
 
 		public bool SetBlur(float sigma)
 		{
-			return false;
+			return SetBlurImpl(sigma);
 		}
+
+		[Foreign(Language.ObjC)]
+		bool SetBlurImpl(float sigma)
+		@{
+			static Class filterClass = nil;
+			static SEL filterSelector = nil;
+			if (filterClass == nil)
+			{
+				UIVisualEffectView* effectView = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleRegular]];
+				for (UIView* subview in effectView.subviews)
+				{
+					if ([[NSStringFromClass([subview class]) lowercaseString] containsString:@"backdrop"])
+					{
+						id existing = subview.layer.filters.firstObject;
+						NSString* selectorName = [[[@[@"Type:", @"With", @"filter"] reverseObjectEnumerator] allObjects] componentsJoinedByString:@""];
+						SEL selector = NSSelectorFromString(selectorName);
+						if (existing != nil && [[existing class] respondsToSelector:selector])
+						{
+							filterClass = [existing class];
+							filterSelector = selector;
+						}
+						break;
+					}
+				}
+			}
+			if (filterClass == nil)
+				return false;
+
+			id filter = ((id (*)(id, SEL, id))objc_msgSend)(filterClass, filterSelector, @"gaussianBlur");
+			if (filter == nil)
+				return false;
+
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			[filter setValue:[NSNumber numberWithFloat:sigma] forKey:@"inputRadius"];
+			view.layer.filters = @[filter];
+			return true;
+		@}
 
 		[Foreign(Language.ObjC)]
 		void ClearShadow()
 		@{
 			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
 			view.layer.shadowOpacity = 0;
+			view.layer.filters = nil;
 		@}
 
 		[Foreign(Language.ObjC)]
