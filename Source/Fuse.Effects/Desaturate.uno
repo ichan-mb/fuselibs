@@ -1,6 +1,7 @@
 using Uno;
 using Uno.Graphics;
 using Uno.UX;
+using Fuse.Controls.Native;
 using Fuse.Nodes;
 
 namespace Fuse.Effects
@@ -30,6 +31,11 @@ namespace Fuse.Effects
 					OnRenderingChanged();
 				}
 			}
+		}
+
+		public override bool ApplyNative(INativeEffectTarget target)
+		{
+			return target.SetColorMatrix(NativeColorMatrix.Saturation(Amount));
 		}
 
 		protected override void OnRender(DrawContext dc, Rect elementRect)

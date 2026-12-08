@@ -85,6 +85,19 @@ public class ViewGroup extends android.widget.FrameLayout {
 		invalidate();
 	}
 
+	public static void setColorMatrix(android.view.View view, float[] matrix) {
+		float[] values = new float[20];
+		for (int i = 0; i < 20; i++)
+			values[i] = (i % 5 == 4) ? matrix[i] * 255f : matrix[i];
+		android.graphics.Paint paint = new android.graphics.Paint();
+		paint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(values)));
+		view.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, paint);
+	}
+
+	public static void clearColorMatrix(android.view.View view) {
+		view.setLayerType(android.view.View.LAYER_TYPE_NONE, null);
+	}
+
 	public static void clearBlur(android.view.View view) {
 		if (android.os.Build.VERSION.SDK_INT >= 31)
 			view.setRenderEffect(null);
