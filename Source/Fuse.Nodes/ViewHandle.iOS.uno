@@ -10,6 +10,7 @@ namespace Fuse.Controls.Native
 	[Require("source.include", "UIKit/UIKit.h")]
 	[Require("source.include", "iOS/Helpers.h")]
 	[Require("source.include", "iOS/CanvasViewGroup.h")]
+	[Require("source.include", "iOS/BackdropBlurView.h")]
 	[Require("source.include", "CoreGraphics/CoreGraphics.h")]
 	[Require("source.include", "QuartzCore/QuartzCore.h")]
 	[Require("source.include", "objc/message.h")]
@@ -128,6 +129,7 @@ namespace Fuse.Controls.Native
 
 		public void ClearEffects()
 		{
+			ClearBackdropBlur();
 			ClearShadow();
 		}
 
@@ -140,6 +142,41 @@ namespace Fuse.Controls.Native
 		public bool SetBlur(float sigma)
 		{
 			return AddFilter("gaussianBlur", "inputRadius", sigma);
+		}
+
+		public bool SetBackdropBlur(float radius, float4 cornerRadius, bool circle, object background)
+		{
+			return SetBackdropBlurImpl(radius, cornerRadius.X, circle);
+		}
+
+		[Foreign(Language.ObjC)]
+		bool SetBackdropBlurImpl(float radius, float cornerRadius, bool circle)
+		@{
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			BackdropBlurView* blurView = [[BackdropBlurView alloc] init];
+			blurView.radius = radius;
+			blurView.shapeCornerRadius = cornerRadius;
+			blurView.isCircle = circle;
+			blurView.frame = view.bounds;
+			[view insertSubview:blurView atIndex:0];
+			[blurView applyRadius];
+			return true;
+		@}
+
+		[Foreign(Language.ObjC)]
+		void ClearBackdropBlur()
+		@{
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			for (UIView* subview in [view.subviews copy])
+			{
+				if ([subview isKindOfClass:[BackdropBlurView class]])
+					[subview removeFromSuperview];
+			}
+		@}
+
+		public bool SetHalftone(float spacing, float intensity, float smoothness, float dotTint, float paperTint)
+		{
+			return false;
 		}
 
 		public bool SetColorMatrix(float[] matrix)
