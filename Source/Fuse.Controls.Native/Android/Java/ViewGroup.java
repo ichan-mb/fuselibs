@@ -11,6 +11,12 @@ public class ViewGroup extends android.widget.FrameLayout {
 	private float _shadowSigma;
 	private android.graphics.Paint _shadowPaint;
 	private android.graphics.Bitmap _maskBitmap;
+	private android.view.View _backdropView;
+	private float _backdropSigma;
+	private float[] _backdropCorners;
+	private boolean _backdropCircle;
+	private java.util.ArrayList<ViewGroup> _backdropListeners;
+	private boolean _notifyingBackdrop;
 	private int _maskMode;
 
 	public ViewGroup(android.content.Context context)
@@ -46,15 +52,62 @@ public class ViewGroup extends android.widget.FrameLayout {
 		return false;
 	}
 
-	public static boolean setBlur(android.view.View view, float sigma) {
-		if (android.os.Build.VERSION.SDK_INT < 31)
-			return false;
-		float px = sigma * view.getResources().getDisplayMetrics().density;
-		view.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(px, px, android.graphics.Shader.TileMode.DECAL));
+	private static final String HALFTONE_AGSL =
+		"uniform shader content;\n" +
+		"uniform float spacing;\n" +
+		"uniform float intensity;\n" +
+		"uniform float smoothness;\n" +
+		"uniform float dotTint;\n" +
+		"uniform float paperTint;\n" +
+		"uniform float density;\n" +
+		"half4 main(float2 fragCoord) {\n" +
+		"  half4 c = content.eval(fragCoord);\n" +
+		"  if (c.a <= 0.0) return half4(0.0);\n" +
+		"  float2 p = fragCoord / density;\n" +
+		"  float angle = 0.7853982;\n" +
+		"  float ca = cos(angle);\n" +
+		"  float sa = sin(angle);\n" +
+		"  float2 rotTarget = float2(p.x * ca - p.y * sa, p.x * sa + p.y * ca);\n" +
+		"  float2 rotFloor = (floor(rotTarget / spacing) + 0.5) * spacing;\n" +
+		"  float2 target = float2(rotFloor.x * ca + rotFloor.y * sa, -rotFloor.x * sa + rotFloor.y * ca);\n" +
+		"  float lum = 1.0 - dot(c.rgb * c.rgb, float3(0.299, 0.587, 0.114));\n" +
+		"  float dotSize = (1.0 - sqrt(max(lum, 0.0) / 3.14159265)) * spacing * intensity;\n" +
+		"  float edge = dotSize - length(p - target);\n" +
+		"  float coverage = clamp(0.5 - edge * density * (1.0 / smoothness), 0.0, 1.0);\n" +
+		"  half4 paper = mix(half4(1.0, 1.0, 1.0, c.a), c, paperTint);\n" +
+		"  half4 dotColor = mix(half4(0.0, 0.0, 0.0, c.a), c, dotTint);\n" +
+		"  half4 result = mix(paper, dotColor, coverage);\n" +
+		"  return half4(result.rgb * result.a, result.a);\n" +
+		"}\n";
+
+	public static int setRenderEffects(android.view.View view, float blurSigma, float[] halftone) {
+		int applied = 0;
+		android.graphics.RenderEffect effect = null;
+		if (android.os.Build.VERSION.SDK_INT >= 31 && blurSigma > 0) {
+			float px = blurSigma * view.getResources().getDisplayMetrics().density;
+			effect = android.graphics.RenderEffect.createBlurEffect(px, px, android.graphics.Shader.TileMode.DECAL);
+			applied |= 1;
+		}
+		if (android.os.Build.VERSION.SDK_INT >= 33 && halftone != null) {
+			float density = view.getResources().getDisplayMetrics().density;
+			android.graphics.RuntimeShader shader = new android.graphics.RuntimeShader(HALFTONE_AGSL);
+			shader.setFloatUniform("spacing", halftone[0]);
+			shader.setFloatUniform("intensity", halftone[1]);
+			shader.setFloatUniform("smoothness", halftone[2]);
+			shader.setFloatUniform("dotTint", halftone[3]);
+			shader.setFloatUniform("paperTint", halftone[4]);
+			shader.setFloatUniform("density", density);
+			android.graphics.RenderEffect halftoneEffect = android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content");
+			effect = effect == null ? halftoneEffect : android.graphics.RenderEffect.createChainEffect(halftoneEffect, effect);
+			applied |= 2;
+		}
+		if (effect == null)
+			return 0;
+		view.setRenderEffect(effect);
 		android.view.ViewParent parent = view.getParent();
 		if (parent instanceof android.view.ViewGroup)
 			((android.view.ViewGroup)parent).setClipChildren(false);
-		return true;
+		return applied;
 	}
 
 	public static boolean setMask(android.view.View view, String path, int mode) {
@@ -83,6 +136,150 @@ public class ViewGroup extends android.widget.FrameLayout {
 			return;
 		_maskBitmap = null;
 		invalidate();
+	}
+
+	public static boolean setBackdrop(android.view.View view, android.view.View background, float sigma, float[] corners, boolean circle) {
+		if (!(view instanceof ViewGroup))
+			return false;
+		((ViewGroup)view).applyBackdrop(background, sigma * view.getResources().getDisplayMetrics().density, corners, circle);
+		return true;
+	}
+
+	public static void clearBackdrop(android.view.View view) {
+		if (view instanceof ViewGroup)
+			((ViewGroup)view).removeBackdrop();
+	}
+
+	private void applyBackdrop(android.view.View background, float sigmaPx, float[] corners, boolean circle) {
+		removeBackdrop();
+		_backdropView = background;
+		_backdropSigma = sigmaPx;
+		float density = getResources().getDisplayMetrics().density;
+		_backdropCorners = new float[8];
+		for (int i = 0; i < 8; i++)
+			_backdropCorners[i] = corners[i] * density;
+		_backdropCircle = circle;
+		if (background instanceof ViewGroup) {
+			ViewGroup group = (ViewGroup)background;
+			if (group._backdropListeners == null)
+				group._backdropListeners = new java.util.ArrayList<ViewGroup>();
+			group._backdropListeners.add(this);
+		}
+		updateClipping();
+		invalidate();
+		postInvalidateDelayed(100);
+		postInvalidateDelayed(400);
+		postInvalidateDelayed(1200);
+	}
+
+	private void removeBackdrop() {
+		if (_backdropView == null)
+			return;
+		if (_backdropView instanceof ViewGroup) {
+			ViewGroup group = (ViewGroup)_backdropView;
+			if (group._backdropListeners != null)
+				group._backdropListeners.remove(this);
+		}
+		_backdropView = null;
+		invalidate();
+	}
+
+	private void notifyBackdropListeners() {
+		if (_backdropListeners == null || _backdropListeners.isEmpty() || _notifyingBackdrop)
+			return;
+		_notifyingBackdrop = true;
+		try {
+			for (int i = 0; i < _backdropListeners.size(); i++)
+				_backdropListeners.get(i).invalidate();
+		} finally {
+			_notifyingBackdrop = false;
+		}
+	}
+
+	@Override
+	public void invalidate() {
+		super.invalidate();
+		notifyBackdropListeners();
+	}
+
+	@Override
+	public void onDescendantInvalidated(android.view.View child, android.view.View target) {
+		super.onDescendantInvalidated(child, target);
+		notifyBackdropListeners();
+	}
+
+	private static void boxBlurPass(int[] src, int[] dst, int w, int h, int r, boolean horizontal) {
+		int lines = horizontal ? h : w;
+		int length = horizontal ? w : h;
+		int stride = horizontal ? 1 : w;
+		int div = 2 * r + 1;
+		for (int line = 0; line < lines; line++) {
+			int base = horizontal ? line * w : line;
+			int a = 0, rr = 0, g = 0, b = 0;
+			for (int i = -r; i <= r; i++) {
+				int idx = Math.min(Math.max(i, 0), length - 1);
+				int p = src[base + idx * stride];
+				a += p >>> 24; rr += (p >> 16) & 0xff; g += (p >> 8) & 0xff; b += p & 0xff;
+			}
+			for (int i = 0; i < length; i++) {
+				dst[base + i * stride] = ((a / div) << 24) | ((rr / div) << 16) | ((g / div) << 8) | (b / div);
+				int add = src[base + Math.min(i + r + 1, length - 1) * stride];
+				int sub = src[base + Math.max(i - r, 0) * stride];
+				a += (add >>> 24) - (sub >>> 24);
+				rr += ((add >> 16) & 0xff) - ((sub >> 16) & 0xff);
+				g += ((add >> 8) & 0xff) - ((sub >> 8) & 0xff);
+				b += (add & 0xff) - (sub & 0xff);
+			}
+		}
+	}
+
+	private static void gaussianBlur(android.graphics.Bitmap bitmap, float sigma) {
+		int w = bitmap.getWidth();
+		int h = bitmap.getHeight();
+		int boxes = 3;
+		int size = (int)Math.floor(Math.sqrt(12.0 * sigma * sigma / boxes + 1.0));
+		int r = Math.max(1, (size - 1) / 2);
+		int[] a = new int[w * h];
+		int[] b = new int[w * h];
+		bitmap.getPixels(a, 0, w, 0, 0, w, h);
+		for (int i = 0; i < boxes; i++) {
+			boxBlurPass(a, b, w, h, r, true);
+			boxBlurPass(b, a, w, h, r, false);
+		}
+		bitmap.setPixels(a, 0, w, 0, 0, w, h);
+	}
+
+	private void drawBackdrop(android.graphics.Canvas canvas, int w, int h) {
+		android.view.View background = _backdropView;
+		if (background == null || background.getWidth() <= 0 || background.getHeight() <= 0)
+			return;
+
+		float scale = _backdropSigma >= 8f ? 0.25f : 0.5f;
+		int sw = Math.max(1, Math.round(w * scale));
+		int sh = Math.max(1, Math.round(h * scale));
+		android.graphics.Bitmap region = android.graphics.Bitmap.createBitmap(sw, sh, android.graphics.Bitmap.Config.ARGB_8888);
+		android.graphics.Canvas regionCanvas = new android.graphics.Canvas(region);
+		regionCanvas.scale(sw / (float)w, sh / (float)h);
+		int[] here = new int[2];
+		int[] there = new int[2];
+		getLocationInWindow(here);
+		background.getLocationInWindow(there);
+		regionCanvas.translate(there[0] - here[0], there[1] - here[1]);
+		background.draw(regionCanvas);
+		gaussianBlur(region, Math.max(0.5f, _backdropSigma * scale));
+
+		android.graphics.Path clip = new android.graphics.Path();
+		if (_backdropCircle)
+			clip.addOval(new android.graphics.RectF(0, 0, w, h), android.graphics.Path.Direction.CW);
+		else
+			clip.addRoundRect(new android.graphics.RectF(0, 0, w, h), _backdropCorners, android.graphics.Path.Direction.CW);
+
+		canvas.save();
+		canvas.clipPath(clip);
+		android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+		canvas.drawBitmap(region, null, new android.graphics.Rect(0, 0, w, h), paint);
+		canvas.restore();
+		region.recycle();
 	}
 
 	public static void setColorMatrix(android.view.View view, float[] matrix) {
@@ -146,6 +343,8 @@ public class ViewGroup extends android.widget.FrameLayout {
 	public void draw(android.graphics.Canvas canvas) {
 		int w = getWidth();
 		int h = getHeight();
+		if (_backdropView != null && w > 0 && h > 0)
+			drawBackdrop(canvas, w, h);
 		if ((!_hasShadow && _maskBitmap == null) || w <= 0 || h <= 0) {
 			super.draw(canvas);
 			return;

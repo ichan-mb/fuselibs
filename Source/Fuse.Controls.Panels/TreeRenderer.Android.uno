@@ -90,7 +90,16 @@ namespace Fuse.Controls
 		{
 			ViewHandle v;
 			if (_elements.TryGetValue(e, out v))
+			{
+				v.ResolveView = ResolveView;
 				e.ApplyNativeEffects(v);
+			}
+		}
+
+		ViewHandle ResolveView(object element)
+		{
+			ViewHandle v;
+			return _elements.TryGetValue((Element)element, out v) ? v : null;
 		}
 
 		void ITreeRenderer.Rooted(Element e) { }

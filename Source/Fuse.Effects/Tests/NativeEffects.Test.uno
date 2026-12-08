@@ -23,8 +23,26 @@ namespace Fuse.Effects.Test
 		public FileSource MaskFile;
 		public int MaskMode = -1;
 		public float[] ColorMatrix;
+		public float[] HalftoneValues;
+		public float BackdropRadius = -1;
+		public bool BackdropCircle;
+		public object BackdropBackground;
 
 		public void ClearEffects() { Clears++; }
+
+		public bool SetBackdropBlur(float radius, float4 cornerRadius, bool circle, object background)
+		{
+			BackdropRadius = radius;
+			BackdropCircle = circle;
+			BackdropBackground = background;
+			return true;
+		}
+
+		public bool SetHalftone(float spacing, float intensity, float smoothness, float dotTint, float paperTint)
+		{
+			HalftoneValues = new float[] { spacing, intensity, smoothness, dotTint, paperTint };
+			return true;
+		}
 
 		public bool SetColorMatrix(float[] matrix)
 		{
@@ -87,6 +105,12 @@ namespace Fuse.Effects.Test
 			size = float2(0);
 			return false;
 		}
+	}
+
+	public class NoNativeEffect : Effect
+	{
+		public NoNativeEffect() : base(EffectType.Composition) { }
+		public override void Render(DrawContext dc) { }
 	}
 
 	public class NativeEffectsTest : TestBase
@@ -219,11 +243,60 @@ namespace Fuse.Effects.Test
 		}
 
 		[Test]
+		public void HalftoneIsApplied()
+		{
+			var host = new NativeEffectsRenderer();
+			var r = new Rectangle();
+			var halftone = new Halftone();
+			halftone.Spacing = 8;
+			halftone.Intensity = 2;
+			r.Children.Add(halftone);
+			host.Children.Add(r);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				var target = new RecordingEffectTarget();
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(8, target.HalftoneValues[0]);
+				Assert.AreEqual(2, target.HalftoneValues[1]);
+			}
+		}
+
+		[Test]
+		public void GlassUsesBackdropBlur()
+		{
+			var host = new NativeEffectsRenderer();
+			var background = new Panel();
+			var glassHost = new Rectangle();
+			var glass = new Glass();
+			glass.Radius = 6;
+			glass.Background = background;
+			glassHost.Children.Add(glass);
+			host.Children.Add(glassHost);
+			host.Children.Add(background);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				Rectangle underlay = null;
+				for (var c = glassHost.FirstChild<Rectangle>(); c != null; c = c.NextSibling<Rectangle>())
+					underlay = c;
+				Assert.IsTrue(underlay != null);
+				Assert.AreEqual(0, underlay.Color.W);
+
+				var target = new RecordingEffectTarget();
+				underlay.ApplyNativeEffects(target);
+				Assert.AreEqual(6, target.BackdropRadius);
+				Assert.IsFalse(target.BackdropCircle);
+				Assert.IsTrue(target.BackdropBackground == background);
+			}
+		}
+
+		[Test]
 		public void UnsupportedEffectReports()
 		{
 			var host = new NativeEffectsRenderer();
 			var r = new Rectangle();
-			r.Children.Add(new Halftone());
+			r.Children.Add(new NoNativeEffect());
 			host.Children.Add(r);
 
 			using (var dg = new RecordDiagnosticGuard())

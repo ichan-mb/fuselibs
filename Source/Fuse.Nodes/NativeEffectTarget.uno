@@ -10,6 +10,8 @@ namespace Fuse.Controls.Native
 		bool SetBlur(float sigma);
 		bool SetMask(FileSource file, int mode);
 		bool SetColorMatrix(float[] matrix);
+		bool SetBackdropBlur(float radius, float4 cornerRadius, bool circle, object background);
+		bool SetHalftone(float spacing, float intensity, float smoothness, float dotTint, float paperTint);
 	}
 
 	public static class NativeColorMatrix

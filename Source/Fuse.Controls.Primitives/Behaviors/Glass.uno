@@ -4,6 +4,7 @@ using Uno.UX;
 using Fuse.Common;
 using Fuse.Elements;
 using Fuse.Controls;
+using Fuse.Controls.Native;
 
 namespace Fuse.Effects
 {
@@ -73,11 +74,12 @@ namespace Fuse.Effects
 
 		void AddDecoration()
 		{
+			var fill = Uno.Color.FromRgba(_elementParent.TreeRenderer is INativeEffectsTreeRenderer ? 0x00000000u : 0xFFFFFFFFu);
 			if (_elementParent is Circle)
 			{
 				_element = new Circle
 				{
-					Color = Uno.Color.FromRgba(0xFFFFFFFF)
+					Color = fill
 				};
 			}
 			else
@@ -90,7 +92,7 @@ namespace Fuse.Effects
 				_element = new Rectangle
 				{
 					CornerRadius = cornerRadius,
-					Color = Uno.Color.FromRgba(0xFFFFFFFF)
+					Color = fill
 				};
 			}
 			_element.Width = new Size(100, Unit.Percent);
@@ -227,6 +229,14 @@ namespace Fuse.Effects
 		}
 
 		public override bool Active { get { return Radius > 0; } }
+
+		public override bool ApplyNative(INativeEffectTarget target)
+		{
+			if (!Active)
+				return true;
+			var rectangle = Element as Rectangle;
+			return target.SetBackdropBlur(Radius, rectangle != null ? rectangle.CornerRadius : float4(0), Element is Circle, Background);
+		}
 
 		public override VisualBounds ModifyRenderBounds( VisualBounds inBounds )
 		{

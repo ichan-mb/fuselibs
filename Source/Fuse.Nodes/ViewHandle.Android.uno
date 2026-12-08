@@ -117,6 +117,10 @@ namespace Fuse.Controls.Native
 
 		public void ClearEffects()
 		{
+			_backdropBackground = null;
+			ClearBackdrop();
+			_blurSigma = 0;
+			_halftone = null;
 			if (_colorMatrix != null)
 			{
 				_colorMatrix = null;
@@ -134,9 +138,75 @@ namespace Fuse.Controls.Native
 			return SetShadowImpl(argb, offset.X, offset.Y, radius / 2.0f);
 		}
 
+		public Func<object, ViewHandle> ResolveView;
+
+		float _backdropRadius;
+		float4 _backdropCorners;
+		bool _backdropCircle;
+		object _backdropBackground;
+		bool _backdropRetryPending;
+
+		public bool SetBackdropBlur(float radius, float4 cornerRadius, bool circle, object background)
+		{
+			if (ResolveView == null)
+				return false;
+			_backdropRadius = radius;
+			_backdropCorners = cornerRadius;
+			_backdropCircle = circle;
+			_backdropBackground = background;
+			if (!ApplyBackdrop() && !_backdropRetryPending)
+			{
+				_backdropRetryPending = true;
+				UpdateManager.AddDeferredAction(RetryBackdrop);
+			}
+			return true;
+		}
+
+		void RetryBackdrop()
+		{
+			_backdropRetryPending = false;
+			if (_backdropBackground != null)
+				ApplyBackdrop();
+		}
+
+		bool ApplyBackdrop()
+		{
+			var backgroundHandle = ResolveView(_backdropBackground);
+			if (backgroundHandle == null)
+				return false;
+			return SetBackdropBlurImpl(backgroundHandle.NativeHandle, _backdropRadius, _backdropCorners.X, _backdropCorners.Y, _backdropCorners.Z, _backdropCorners.W, _backdropCircle);
+		}
+
+		[Foreign(Language.Java)]
+		bool SetBackdropBlurImpl(Java.Object background, float sigma, float topLeft, float topRight, float bottomRight, float bottomLeft, bool circle)
+		@{
+			return com.fuse.android.views.ViewGroup.setBackdrop((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, (android.view.View)background, sigma, new float[] { topLeft, topLeft, topRight, topRight, bottomRight, bottomRight, bottomLeft, bottomLeft }, circle);
+		@}
+
+		[Foreign(Language.Java)]
+		void ClearBackdrop()
+		@{
+			com.fuse.android.views.ViewGroup.clearBackdrop((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()});
+		@}
+
+		float _blurSigma;
+		float[] _halftone;
+
 		public bool SetBlur(float sigma)
 		{
-			return SetBlurImpl(sigma);
+			_blurSigma = sigma;
+			return (ApplyRenderEffects() & 1) != 0;
+		}
+
+		public bool SetHalftone(float spacing, float intensity, float smoothness, float dotTint, float paperTint)
+		{
+			_halftone = new float[] { spacing, intensity, smoothness, dotTint, paperTint };
+			return (ApplyRenderEffects() & 2) != 0;
+		}
+
+		int ApplyRenderEffects()
+		{
+			return ApplyRenderEffectsImpl(_blurSigma, _halftone);
 		}
 
 		float[] _colorMatrix;
@@ -178,9 +248,9 @@ namespace Fuse.Controls.Native
 		@}
 
 		[Foreign(Language.Java)]
-		bool SetBlurImpl(float sigma)
+		int ApplyRenderEffectsImpl(float blurSigma, float[] halftone)
 		@{
-			return com.fuse.android.views.ViewGroup.setBlur((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, sigma);
+			return com.fuse.android.views.ViewGroup.setRenderEffects((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, blurSigma, halftone == null ? null : halftone.copyArray());
 		@}
 
 		[Foreign(Language.Java)]
