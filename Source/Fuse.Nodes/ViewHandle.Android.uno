@@ -1,6 +1,7 @@
 using Uno;
 using Uno.Collections;
 using Uno.Compiler.ExportTargetInterop;
+using Uno.UX;
 
 namespace Fuse.Controls.Native
 {
@@ -133,6 +134,23 @@ namespace Fuse.Controls.Native
 			return SetBlurImpl(sigma);
 		}
 
+		static int _maskImageCount;
+
+		public bool SetMask(FileSource file, int mode)
+		{
+			var path = Uno.IO.Directory.GetUserDirectory(Uno.IO.UserDirectory.Data) + "/maskImage" + (_maskImageCount++);
+			Uno.IO.File.WriteAllBytes(path, file.ReadAllBytes());
+			var result = SetMaskImpl(path, mode);
+			Uno.IO.File.Delete(path);
+			return result;
+		}
+
+		[Foreign(Language.Java)]
+		bool SetMaskImpl(string path, int mode)
+		@{
+			return com.fuse.android.views.ViewGroup.setMask((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, path, mode);
+		@}
+
 		[Foreign(Language.Java)]
 		bool SetBlurImpl(float sigma)
 		@{
@@ -149,6 +167,7 @@ namespace Fuse.Controls.Native
 		void ClearShadow()
 		@{
 			com.fuse.android.views.ViewGroup.clearShadow((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()});
+			com.fuse.android.views.ViewGroup.clearMask((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()});
 			com.fuse.android.views.ViewGroup.clearBlur((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()});
 		@}
 

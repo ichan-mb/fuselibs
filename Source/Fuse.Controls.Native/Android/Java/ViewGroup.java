@@ -10,6 +10,8 @@ public class ViewGroup extends android.widget.FrameLayout {
 	private float _shadowDy;
 	private float _shadowSigma;
 	private android.graphics.Paint _shadowPaint;
+	private android.graphics.Bitmap _maskBitmap;
+	private int _maskMode;
 
 	public ViewGroup(android.content.Context context)
 	{
@@ -53,6 +55,34 @@ public class ViewGroup extends android.widget.FrameLayout {
 		if (parent instanceof android.view.ViewGroup)
 			((android.view.ViewGroup)parent).setClipChildren(false);
 		return true;
+	}
+
+	public static boolean setMask(android.view.View view, String path, int mode) {
+		if (!(view instanceof ViewGroup))
+			return false;
+		android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeFile(path);
+		if (bitmap == null)
+			return false;
+		((ViewGroup)view).applyMask(bitmap, mode);
+		return true;
+	}
+
+	public static void clearMask(android.view.View view) {
+		if (view instanceof ViewGroup)
+			((ViewGroup)view).removeMask();
+	}
+
+	private void applyMask(android.graphics.Bitmap bitmap, int mode) {
+		_maskBitmap = bitmap;
+		_maskMode = mode;
+		invalidate();
+	}
+
+	private void removeMask() {
+		if (_maskBitmap == null)
+			return;
+		_maskBitmap = null;
+		invalidate();
 	}
 
 	public static void clearBlur(android.view.View view) {
@@ -103,32 +133,52 @@ public class ViewGroup extends android.widget.FrameLayout {
 	public void draw(android.graphics.Canvas canvas) {
 		int w = getWidth();
 		int h = getHeight();
-		if (!_hasShadow || w <= 0 || h <= 0) {
+		if ((!_hasShadow && _maskBitmap == null) || w <= 0 || h <= 0) {
 			super.draw(canvas);
 			return;
 		}
 
-		float radius = blurRadius(_shadowSigma);
-		int pad = (int)Math.ceil(radius * 2) + 1;
+		float radius = _hasShadow ? blurRadius(_shadowSigma) : 0f;
+		int pad = _hasShadow ? (int)Math.ceil(radius * 2) + 1 : 0;
 		android.graphics.Bitmap content = android.graphics.Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, android.graphics.Bitmap.Config.ARGB_8888);
 		android.graphics.Canvas contentCanvas = new android.graphics.Canvas(content);
 		contentCanvas.translate(pad, pad);
 		super.draw(contentCanvas);
 
-		if (_shadowPaint == null) {
-			_shadowPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-			if (radius > 0)
-				_shadowPaint.setMaskFilter(new android.graphics.BlurMaskFilter(radius, android.graphics.BlurMaskFilter.Blur.NORMAL));
+		if (_maskBitmap != null) {
+			android.graphics.Paint maskPaint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+			android.graphics.Rect dst = new android.graphics.Rect(0, 0, w, h);
+			if (_maskMode == 2) {
+				maskPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY));
+			} else {
+				maskPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+				if (_maskMode == 1) {
+					maskPaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new float[] {
+						0, 0, 0, 0, 0,
+						0, 0, 0, 0, 0,
+						0, 0, 0, 0, 0,
+						1, 0, 0, 0, 0 }));
+				}
+			}
+			contentCanvas.drawBitmap(_maskBitmap, null, dst, maskPaint);
 		}
 
-		int[] offset = new int[2];
-		android.graphics.Bitmap alpha = content.extractAlpha(_shadowPaint, offset);
-		android.graphics.Paint colorPaint = new android.graphics.Paint();
-		colorPaint.setColor(_shadowColor);
-		canvas.drawBitmap(alpha, offset[0] - pad + _shadowDx, offset[1] - pad + _shadowDy, colorPaint);
-		canvas.drawBitmap(content, -pad, -pad, null);
+		if (_hasShadow) {
+			if (_shadowPaint == null) {
+				_shadowPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+				if (radius > 0)
+					_shadowPaint.setMaskFilter(new android.graphics.BlurMaskFilter(radius, android.graphics.BlurMaskFilter.Blur.NORMAL));
+			}
 
-		alpha.recycle();
+			int[] offset = new int[2];
+			android.graphics.Bitmap alpha = content.extractAlpha(_shadowPaint, offset);
+			android.graphics.Paint colorPaint = new android.graphics.Paint();
+			colorPaint.setColor(_shadowColor);
+			canvas.drawBitmap(alpha, offset[0] - pad + _shadowDx, offset[1] - pad + _shadowDy, colorPaint);
+			alpha.recycle();
+		}
+
+		canvas.drawBitmap(content, -pad, -pad, null);
 		content.recycle();
 	}
 

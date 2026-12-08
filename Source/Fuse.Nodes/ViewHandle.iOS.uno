@@ -1,6 +1,7 @@
 using Uno;
 using Uno.Collections;
 using Uno.Compiler.ExportTargetInterop;
+using Uno.UX;
 
 namespace Fuse.Controls.Native
 {
@@ -141,6 +142,65 @@ namespace Fuse.Controls.Native
 			return SetBlurImpl(sigma);
 		}
 
+		static int _maskImageCount;
+
+		public bool SetMask(FileSource file, int mode)
+		{
+			var path = Uno.IO.Directory.GetUserDirectory(Uno.IO.UserDirectory.Data) + "/maskImage" + (_maskImageCount++);
+			Uno.IO.File.WriteAllBytes(path, file.ReadAllBytes());
+			var result = SetMaskImpl(path, mode);
+			Uno.IO.File.Delete(path);
+			return result;
+		}
+
+		[Foreign(Language.ObjC)]
+		bool SetMaskImpl(string path, int mode)
+		@{
+			NSData* data = [NSData dataWithContentsOfFile:path];
+			UIImage* image = data != nil ? [UIImage imageWithData:data] : nil;
+			if (image == nil || image.CGImage == nil)
+				return false;
+
+			CGImageRef cgImage = image.CGImage;
+			if (mode == 1)
+			{
+				size_t w = CGImageGetWidth(cgImage);
+				size_t h = CGImageGetHeight(cgImage);
+				CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray();
+				CGContextRef grayContext = CGBitmapContextCreate(NULL, w, h, 8, w, gray, kCGImageAlphaNone);
+				CGColorSpaceRelease(gray);
+				if (grayContext == NULL)
+					return false;
+				CGContextDrawImage(grayContext, CGRectMake(0, 0, w, h), cgImage);
+				CGContextRef alphaContext = CGBitmapContextCreate(NULL, w, h, 8, w, NULL, kCGImageAlphaOnly);
+				if (alphaContext == NULL)
+				{
+					CGContextRelease(grayContext);
+					return false;
+				}
+				memcpy(CGBitmapContextGetData(alphaContext), CGBitmapContextGetData(grayContext), w * h);
+				CGImageRef alphaImage = CGBitmapContextCreateImage(alphaContext);
+				CGContextRelease(grayContext);
+				CGContextRelease(alphaContext);
+				UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+				CALayer* mask = [CALayer layer];
+				mask.contents = (__bridge id)alphaImage;
+				mask.contentsGravity = kCAGravityResize;
+				mask.frame = view.bounds;
+				view.layer.mask = mask;
+				CGImageRelease(alphaImage);
+				return true;
+			}
+
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			CALayer* mask = [CALayer layer];
+			mask.contents = (__bridge id)cgImage;
+			mask.contentsGravity = kCAGravityResize;
+			mask.frame = view.bounds;
+			view.layer.mask = mask;
+			return true;
+		@}
+
 		[Foreign(Language.ObjC)]
 		bool SetBlurImpl(float sigma)
 		@{
@@ -184,6 +244,7 @@ namespace Fuse.Controls.Native
 			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
 			view.layer.shadowOpacity = 0;
 			view.layer.filters = nil;
+			view.layer.mask = nil;
 		@}
 
 		[Foreign(Language.ObjC)]
@@ -335,6 +396,8 @@ namespace Fuse.Controls.Native
 			[[view layer] setTransform:CATransform3DIdentity];
 			[view setCenter: CGPointZero];
 			[view setFrame: { { 0.0f, 0.0f }, { w, h } } ];
+			if (view.layer.mask != nil)
+				view.layer.mask.frame = view.bounds;
 
 			if ([[view superview] isKindOfClass:[UIScrollView class]])
 			{
@@ -359,6 +422,8 @@ namespace Fuse.Controls.Native
 			[[view layer] setTransform:CATransform3DIdentity];
 			[view setCenter: CGPointZero];
 			[view setFrame: { { 0.0f, 0.0f }, { w, h } } ];
+			if (view.layer.mask != nil)
+				view.layer.mask.frame = view.bounds;
 
 			if ([[view superview] isKindOfClass:[UIScrollView class]])
 			{
