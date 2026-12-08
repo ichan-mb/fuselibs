@@ -16,6 +16,7 @@
   ],
   "includes": [
     "Mask.Test.uno:source",
+    "Color.Test.uno:source",
     "UX/*.ux"
   ]
 }

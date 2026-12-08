@@ -91,70 +91,87 @@ namespace Fuse.Effects
 			if (original == null)
 				return;
 
-			var scale = elementRect.Size / Element.ActualSize;
-			var bias = (elementRect.LeftTop / elementRect.Size) * scale;
-			switch(_mode)
-			{
-			case MaskMode.Alpha:
-				draw Fuse.Drawing.Planar.Image
-				{
-					DrawContext: dc;
-					Visual: Element;
-					Position: elementRect.Minimum;
-					Invert: true;
-					Size: elementRect.Size;
-					Texture: original.ColorBuffer;
-
-					float2 uv2: float2(TexCoord.X, 1 - TexCoord.Y) * scale + bias;
-					float4 m: sample(texture, uv2, Uno.Graphics.SamplerState.LinearClamp);
-					PixelColor: TextureColor * m.W;
-
-					apply Fuse.Drawing.PreMultipliedAlphaCompositing;
-					DepthTestEnabled: false;
-				};
-				break;
-			case MaskMode.Grayscale:
-				draw Fuse.Drawing.Planar.Image
-				{
-					DrawContext: dc;
-					Visual: Element;
-					Position: elementRect.Minimum;
-					Invert: true;
-					Size: elementRect.Size;
-					Texture: original.ColorBuffer;
-
-					float2 uv2: float2(TexCoord.X, 1 - TexCoord.Y) * scale + bias;
-					float4 m: sample(texture, uv2, Uno.Graphics.SamplerState.LinearClamp);
-					PixelColor: TextureColor * m.X; //since gray, R==G==B
-
-					apply Fuse.Drawing.PreMultipliedAlphaCompositing;
-					DepthTestEnabled: false;
-				};
-				break;
-			case MaskMode.RGBA:
-				draw Fuse.Drawing.Planar.Image
-				{
-					DrawContext: dc;
-					Visual: Element;
-					Position: elementRect.Minimum;
-					Invert: true;
-					Size: elementRect.Size;
-					Texture: original.ColorBuffer;
-
-					float2 uv2: float2(TexCoord.X, 1 - TexCoord.Y) * scale + bias;
-					float4 m: sample(texture, uv2, Uno.Graphics.SamplerState.LinearClamp);
-					PixelColor: TextureColor * float4(m.XYZ * m.W, m.W);
-
-					apply Fuse.Drawing.PreMultipliedAlphaCompositing;
-					DepthTestEnabled: false;
-				};
-				break;
-			}
+			Drawer.Instance.Draw(dc, Element, elementRect, original.ColorBuffer, texture, _mode);
 
 			if defined(FUSELIBS_DEBUG_DRAW_RECTS)
 				DrawRectVisualizer.Capture(elementRect.Minimum, elementRect.Size, Element.WorldTransform, dc);
 
 			FramebufferPool.Release(original);
+		}
+
+
+		class Drawer
+		{
+			static Drawer _instance;
+			public static Drawer Instance
+			{
+				get { return _instance ?? (_instance = new Drawer()); }
+			}
+
+			public void Draw(DrawContext dc, Fuse.Elements.Element element, Rect elementRect, texture2D originalTexture, texture2D texture, MaskMode mode)
+			{
+						var scale = elementRect.Size / element.ActualSize;
+						var bias = (elementRect.LeftTop / elementRect.Size) * scale;
+						switch(mode)
+						{
+						case MaskMode.Alpha:
+							draw Fuse.Drawing.Planar.Image
+							{
+								DrawContext: dc;
+								Visual: element;
+								Position: elementRect.Minimum;
+								Invert: true;
+								Size: elementRect.Size;
+								Texture: originalTexture;
+
+								float2 uv2: float2(TexCoord.X, 1 - TexCoord.Y) * scale + bias;
+								float4 m: sample(texture, uv2, Uno.Graphics.SamplerState.LinearClamp);
+								PixelColor: TextureColor * m.W;
+
+								apply Fuse.Drawing.PreMultipliedAlphaCompositing;
+								DepthTestEnabled: false;
+							};
+							break;
+						case MaskMode.Grayscale:
+							draw Fuse.Drawing.Planar.Image
+							{
+								DrawContext: dc;
+								Visual: element;
+								Position: elementRect.Minimum;
+								Invert: true;
+								Size: elementRect.Size;
+								Texture: originalTexture;
+
+								float2 uv2: float2(TexCoord.X, 1 - TexCoord.Y) * scale + bias;
+								float4 m: sample(texture, uv2, Uno.Graphics.SamplerState.LinearClamp);
+								PixelColor: TextureColor * m.X; //since gray, R==G==B
+
+								apply Fuse.Drawing.PreMultipliedAlphaCompositing;
+								DepthTestEnabled: false;
+							};
+							break;
+						case MaskMode.RGBA:
+							draw Fuse.Drawing.Planar.Image
+							{
+								DrawContext: dc;
+								Visual: element;
+								Position: elementRect.Minimum;
+								Invert: true;
+								Size: elementRect.Size;
+								Texture: originalTexture;
+
+								float2 uv2: float2(TexCoord.X, 1 - TexCoord.Y) * scale + bias;
+								float4 m: sample(texture, uv2, Uno.Graphics.SamplerState.LinearClamp);
+								PixelColor: TextureColor * float4(m.XYZ * m.W, m.W);
+
+								apply Fuse.Drawing.PreMultipliedAlphaCompositing;
+								DepthTestEnabled: false;
+							};
+							break;
+						}
+
+
+			}
 		}
 
 		///////////////////////////////////////////
