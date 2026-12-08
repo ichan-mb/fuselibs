@@ -2,6 +2,7 @@ using Uno;
 using Uno.Graphics;
 using Uno.UX;
 
+using Fuse.Controls.Native;
 using Fuse.Nodes;
 
 namespace Fuse.Effects
@@ -88,6 +89,11 @@ namespace Fuse.Effects
 					OnRenderingChanged();
 				}
 			}
+		}
+
+		public override bool ApplyNative(INativeEffectTarget target)
+		{
+			return target.SetHalftone(Spacing, Intensity, Smoothness, DotTint, PaperTint);
 		}
 
 		protected override void OnRender(DrawContext dc, Rect elementRect)
