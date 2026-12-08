@@ -6,7 +6,7 @@ namespace Fuse.Controls.Native
 	public interface INativeEffectTarget
 	{
 		void ClearEffects();
-		bool SetShadow(float4 color, float2 offset, float radius);
+		bool SetShadow(float4 color, float2 offset, float radius, float spread);
 		bool SetBlur(float sigma);
 		bool SetMask(FileSource file, int mode);
 		bool SetColorMatrix(float[] matrix);

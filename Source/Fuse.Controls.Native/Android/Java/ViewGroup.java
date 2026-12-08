@@ -11,6 +11,10 @@ public class ViewGroup extends android.widget.FrameLayout {
 	private float _shadowSigma;
 	private android.graphics.Paint _shadowPaint;
 	private android.graphics.Bitmap _maskBitmap;
+	private android.graphics.ColorMatrixColorFilter _colorFilter;
+	private boolean _useDrawColor;
+	private boolean _hasRenderEffect;
+	private float _shadowSpread = 1f;
 	private android.view.View _backdropView;
 	private float _backdropSigma;
 	private float[] _backdropCorners;
@@ -39,10 +43,10 @@ public class ViewGroup extends android.widget.FrameLayout {
 		return sigma > 0.5f ? (sigma - 0.5f) / 0.57735f : 0f;
 	}
 
-	public static boolean setShadow(android.view.View view, int color, float dx, float dy, float sigma) {
+	public static boolean setShadow(android.view.View view, int color, float dx, float dy, float sigma, float spreadScale) {
 		float density = view.getResources().getDisplayMetrics().density;
 		if (view instanceof ViewGroup) {
-			((ViewGroup)view).applyShadow(color, dx * density, dy * density, sigma * density);
+			((ViewGroup)view).applyShadow(color, dx * density, dy * density, sigma * density, spreadScale);
 			return true;
 		}
 		if (view instanceof android.widget.TextView) {
@@ -101,6 +105,10 @@ public class ViewGroup extends android.widget.FrameLayout {
 			effect = effect == null ? halftoneEffect : android.graphics.RenderEffect.createChainEffect(halftoneEffect, effect);
 			applied |= 2;
 		}
+		if (view instanceof ViewGroup) {
+			((ViewGroup)view)._hasRenderEffect = effect != null;
+			((ViewGroup)view).updateColorMode();
+		}
 		if (effect == null)
 			return 0;
 		view.setRenderEffect(effect);
@@ -128,6 +136,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 	private void applyMask(android.graphics.Bitmap bitmap, int mode) {
 		_maskBitmap = bitmap;
 		_maskMode = mode;
+		updateColorMode();
 		invalidate();
 	}
 
@@ -135,6 +144,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 		if (_maskBitmap == null)
 			return;
 		_maskBitmap = null;
+		updateColorMode();
 		invalidate();
 	}
 
@@ -166,6 +176,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 			group._backdropListeners.add(this);
 		}
 		updateClipping();
+		updateColorMode();
 		invalidate();
 		postInvalidateDelayed(100);
 		postInvalidateDelayed(400);
@@ -181,6 +192,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 				group._backdropListeners.remove(this);
 		}
 		_backdropView = null;
+		updateColorMode();
 		invalidate();
 	}
 
@@ -286,16 +298,53 @@ public class ViewGroup extends android.widget.FrameLayout {
 		float[] values = new float[20];
 		for (int i = 0; i < 20; i++)
 			values[i] = (i % 5 == 4) ? matrix[i] * 255f : matrix[i];
-		android.graphics.Paint paint = new android.graphics.Paint();
-		paint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(values)));
-		view.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, paint);
+		android.graphics.ColorMatrixColorFilter filter = new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(values));
+		if (view instanceof ViewGroup) {
+			ViewGroup group = (ViewGroup)view;
+			group._colorFilter = filter;
+			group.updateColorMode();
+			group.invalidate();
+		} else {
+			android.graphics.Paint paint = new android.graphics.Paint();
+			paint.setColorFilter(filter);
+			view.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, paint);
+		}
 	}
 
 	public static void clearColorMatrix(android.view.View view) {
-		view.setLayerType(android.view.View.LAYER_TYPE_NONE, null);
+		if (view instanceof ViewGroup) {
+			ViewGroup group = (ViewGroup)view;
+			group._colorFilter = null;
+			group.updateColorMode();
+			group.invalidate();
+		} else {
+			view.setLayerType(android.view.View.LAYER_TYPE_NONE, null);
+		}
+	}
+
+	private void updateColorMode() {
+		if (_colorFilter == null) {
+			_useDrawColor = false;
+			setLayerType(LAYER_TYPE_NONE, null);
+			return;
+		}
+		boolean overflowing = _hasShadow || _maskBitmap != null || _backdropView != null || _hasRenderEffect;
+		if (overflowing) {
+			_useDrawColor = true;
+			setLayerType(LAYER_TYPE_NONE, null);
+		} else {
+			_useDrawColor = false;
+			android.graphics.Paint paint = new android.graphics.Paint();
+			paint.setColorFilter(_colorFilter);
+			setLayerType(LAYER_TYPE_HARDWARE, paint);
+		}
 	}
 
 	public static void clearBlur(android.view.View view) {
+		if (view instanceof ViewGroup) {
+			((ViewGroup)view)._hasRenderEffect = false;
+			((ViewGroup)view).updateColorMode();
+		}
 		if (android.os.Build.VERSION.SDK_INT >= 31)
 			view.setRenderEffect(null);
 	}
@@ -307,14 +356,16 @@ public class ViewGroup extends android.widget.FrameLayout {
 			((android.widget.TextView)view).setShadowLayer(0, 0, 0, 0);
 	}
 
-	private void applyShadow(int color, float dx, float dy, float sigma) {
+	private void applyShadow(int color, float dx, float dy, float sigma, float spreadScale) {
 		_hasShadow = true;
+		_shadowSpread = spreadScale;
 		_shadowColor = color;
 		_shadowDx = dx;
 		_shadowDy = dy;
 		_shadowSigma = sigma;
 		_shadowPaint = null;
 		updateClipping();
+		updateColorMode();
 		invalidate();
 	}
 
@@ -323,6 +374,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 			return;
 		_hasShadow = false;
 		_shadowPaint = null;
+		updateColorMode();
 		invalidate();
 	}
 
@@ -345,7 +397,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 		int h = getHeight();
 		if (_backdropView != null && w > 0 && h > 0)
 			drawBackdrop(canvas, w, h);
-		if ((!_hasShadow && _maskBitmap == null) || w <= 0 || h <= 0) {
+		if ((!_hasShadow && _maskBitmap == null && !_useDrawColor) || w <= 0 || h <= 0) {
 			super.draw(canvas);
 			return;
 		}
@@ -384,13 +436,36 @@ public class ViewGroup extends android.widget.FrameLayout {
 
 			int[] offset = new int[2];
 			android.graphics.Bitmap alpha = content.extractAlpha(_shadowPaint, offset);
-			android.graphics.Paint colorPaint = new android.graphics.Paint();
-			colorPaint.setColor(_shadowColor);
-			canvas.drawBitmap(alpha, offset[0] - pad + _shadowDx, offset[1] - pad + _shadowDy, colorPaint);
+			float shadowX = offset[0] - pad + _shadowDx;
+			float shadowY = offset[1] - pad + _shadowDy;
+			if (_shadowSpread > 1.001f) {
+				android.graphics.Bitmap scaled = android.graphics.Bitmap.createBitmap(alpha.getWidth(), alpha.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+				android.graphics.Paint scalePaint = new android.graphics.Paint();
+				scalePaint.setColor(_shadowColor | 0xff000000);
+				scalePaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new float[] {
+					1, 0, 0, 0, 0,
+					0, 1, 0, 0, 0,
+					0, 0, 1, 0, 0,
+					0, 0, 0, _shadowSpread, 0 }));
+				new android.graphics.Canvas(scaled).drawBitmap(alpha, 0, 0, scalePaint);
+				android.graphics.Paint alphaPaint = new android.graphics.Paint();
+				alphaPaint.setAlpha(android.graphics.Color.alpha(_shadowColor));
+				canvas.drawBitmap(scaled, shadowX, shadowY, alphaPaint);
+				scaled.recycle();
+			} else {
+				android.graphics.Paint colorPaint = new android.graphics.Paint();
+				colorPaint.setColor(_shadowColor);
+				canvas.drawBitmap(alpha, shadowX, shadowY, colorPaint);
+			}
 			alpha.recycle();
 		}
 
-		canvas.drawBitmap(content, -pad, -pad, null);
+		android.graphics.Paint contentPaint = null;
+		if (_useDrawColor && _colorFilter != null) {
+			contentPaint = new android.graphics.Paint();
+			contentPaint.setColorFilter(_colorFilter);
+		}
+		canvas.drawBitmap(content, -pad, -pad, contentPaint);
 		content.recycle();
 	}
 

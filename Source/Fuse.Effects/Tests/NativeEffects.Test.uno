@@ -63,7 +63,7 @@ namespace Fuse.Effects.Test
 			return true;
 		}
 
-		public bool SetShadow(float4 color, float2 offset, float radius)
+		public bool SetShadow(float4 color, float2 offset, float radius, float spread)
 		{
 			Shadows++;
 			ShadowColor = color;
@@ -146,6 +146,32 @@ namespace Fuse.Effects.Test
 				Assert.IsTrue(host.EffectsChangedElements.Contains(r));
 				r.ApplyNativeEffects(target);
 				Assert.AreEqual(20, target.ShadowRadius);
+			}
+		}
+
+		[Test]
+		public void NoEffectsNoNotification()
+		{
+			var host = new NativeEffectsRenderer();
+			var r = new Rectangle();
+			host.Children.Add(r);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				Assert.IsFalse(host.EffectsChangedElements.Contains(r));
+
+				var shadow = new DropShadow();
+				shadow.Size = 4;
+				r.Children.Add(shadow);
+				Assert.IsTrue(host.EffectsChangedElements.Contains(r));
+
+				host.EffectsChangedElements.Clear();
+				r.Children.Remove(shadow);
+				Assert.IsTrue(host.EffectsChangedElements.Contains(r));
+
+				host.EffectsChangedElements.Clear();
+				r.Opacity = 0.5f;
+				Assert.IsFalse(host.EffectsChangedElements.Contains(r));
 			}
 		}
 
