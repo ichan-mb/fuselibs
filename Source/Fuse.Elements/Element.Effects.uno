@@ -1,5 +1,6 @@
 using Uno.UX;
 using Uno.Collections;
+using Fuse.Controls.Native;
 
 namespace Fuse.Elements
 {
@@ -18,6 +19,19 @@ namespace Fuse.Elements
 			}
 		}
 
+
+		public void ApplyNativeEffects(INativeEffectTarget target)
+		{
+			target.ClearEffects();
+			if (_effects == null)
+				return;
+
+			foreach (var e in _effects)
+			{
+				if (!e.ApplyNative(target))
+					Fuse.Diagnostics.Unsupported(e.GetType() + " is not supported in native views", e);
+			}
+		}
 
 		private bool HasEffects
 		{
@@ -56,6 +70,7 @@ namespace Fuse.Elements
 				_compositionEffects++;
 
 			Effects.Add(e);
+			NotifyTreeRendererEffectsChanged();
 			InvalidateVisual();
 		}
 
@@ -65,11 +80,13 @@ namespace Fuse.Elements
 				_compositionEffects--;
 
 			Effects.Remove(e);
+			NotifyTreeRendererEffectsChanged();
 			InvalidateVisual();
 		}
 
 		internal void OnEffectRenderingChanged(Effect e)
 		{
+			NotifyTreeRendererEffectsChanged();
 			InvalidateVisual();
 		}
 
