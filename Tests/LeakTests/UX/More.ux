@@ -24,4 +24,10 @@
 	<Panel ux:Class="UX.Leaks.NavigatorRouter" Height="4"><Router ux:Name="router" /><Navigator DefaultPath="a" SwipeBack="Left"><Page ux:Template="a" /><Fuse.Leaks.Test.LeakCounter /></Navigator></Panel>
 	<Navigator ux:Class="UX.Leaks.NavigatorBusy" DefaultPath="a" Height="4"><Page ux:Template="a"><Busy /></Page><Fuse.Leaks.Test.LeakCounter /></Navigator>
 	<Navigator ux:Class="UX.Leaks.NavigatorTransition" DefaultPath="a" Height="4"><Page ux:Template="a"><Transition /></Page><Fuse.Leaks.Test.LeakCounter /></Navigator>
+	<Panel ux:Class="UX.Leaks.PageIndicatorPages" Height="4"><PageControl ux:Name="pci"><Page><Fuse.Leaks.Test.LeakCounter /></Page><Page /></PageControl><PageIndicator Navigation="pci" /></Panel>
+	<Rectangle ux:Class="UX.Leaks.DropShadowEffect" Height="4"><DropShadow /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
+	<Rectangle ux:Class="UX.Leaks.BlurEffect" Height="4"><Blur /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
+	<Rectangle ux:Class="UX.Leaks.DesaturateEffect" Height="4"><Desaturate /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
+	<Rectangle ux:Class="UX.Leaks.DuotoneEffect" Height="4"><Duotone /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
+	<Rectangle ux:Class="UX.Leaks.HalftoneEffect" Height="4"><Halftone /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
 </Panel>
