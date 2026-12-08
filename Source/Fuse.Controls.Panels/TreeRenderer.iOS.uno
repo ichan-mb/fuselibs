@@ -10,7 +10,7 @@ using Uno.Compiler.ExportTargetInterop;
 
 namespace Fuse.Controls
 {
-	extern(iOS) class TreeRenderer : ITreeRenderer
+	extern(iOS) class TreeRenderer : ITreeRenderer, INativeEffectsTreeRenderer
 	{
 		Action<ViewHandle> _setRoot;
 		Action<ViewHandle> _clearRoot;
@@ -38,6 +38,13 @@ namespace Fuse.Controls
 				Fuse.Controls.Native.iOS.InputDispatch.AddInputHandler(e, v);
 
 			_elements.Add(e, v);
+		}
+
+		void INativeEffectsTreeRenderer.EffectsChanged(Element e)
+		{
+			ViewHandle v;
+			if (_elements.TryGetValue(e, out v))
+				e.ApplyNativeEffects(v);
 		}
 
 		void ITreeRenderer.Rooted(Element e) { }

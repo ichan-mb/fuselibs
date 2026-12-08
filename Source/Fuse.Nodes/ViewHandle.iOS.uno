@@ -11,7 +11,7 @@ namespace Fuse.Controls.Native
 	[Require("source.include", "iOS/CanvasViewGroup.h")]
 	[Require("source.include", "CoreGraphics/CoreGraphics.h")]
 	[Require("source.include", "QuartzCore/QuartzCore.h")]
-	extern(iOS) public class ViewHandle : IDisposable
+	extern(iOS) public class ViewHandle : IDisposable, INativeEffectTarget
 	{
 		public enum InputMode
 		{
@@ -122,6 +122,41 @@ namespace Fuse.Controls.Native
 		@{
 			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
 			[view setClipsToBounds:clipToBounds];
+		@}
+
+		public void ClearEffects()
+		{
+			ClearShadow();
+		}
+
+		public bool SetShadow(float4 color, float2 offset, float radius)
+		{
+			SetShadowImpl(color.X, color.Y, color.Z, color.W, offset.X, offset.Y, radius);
+			return true;
+		}
+
+		public bool SetBlur(float sigma)
+		{
+			return false;
+		}
+
+		[Foreign(Language.ObjC)]
+		void ClearShadow()
+		@{
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			view.layer.shadowOpacity = 0;
+		@}
+
+		[Foreign(Language.ObjC)]
+		void SetShadowImpl(float r, float g, float b, float a, float offsetX, float offsetY, float radius)
+		@{
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			CGColorRef color = CGColorCreateSRGB(r, g, b, 1.0);
+			view.layer.shadowColor = color;
+			CGColorRelease(color);
+			view.layer.shadowOpacity = a;
+			view.layer.shadowOffset = CGSizeMake(offsetX, offsetY);
+			view.layer.shadowRadius = radius;
 		@}
 
 		[Foreign(Language.ObjC)]

@@ -9,7 +9,7 @@ namespace Fuse.Controls.Native
 	public class ViewHandle { }
 
 	extern(Android)
-	public class ViewHandle : IDisposable
+	public class ViewHandle : IDisposable, INativeEffectTarget
 	{
 		public enum Invalidation
 		{
@@ -112,6 +112,44 @@ namespace Fuse.Controls.Native
 		@{
 			android.view.View view = (android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
 			view.setBackgroundColor(color);
+		@}
+
+		public void ClearEffects()
+		{
+			ClearShadow();
+		}
+
+		public bool SetShadow(float4 color, float2 offset, float radius)
+		{
+			var argb = ((int)(color.W * 255.0f + 0.5f) << 24)
+				| ((int)(color.X * 255.0f + 0.5f) << 16)
+				| ((int)(color.Y * 255.0f + 0.5f) << 8)
+				| (int)(color.Z * 255.0f + 0.5f);
+			return SetShadowImpl(argb, offset.X, offset.Y, radius / 2.0f);
+		}
+
+		public bool SetBlur(float sigma)
+		{
+			return SetBlurImpl(sigma);
+		}
+
+		[Foreign(Language.Java)]
+		bool SetBlurImpl(float sigma)
+		@{
+			return com.fuse.android.views.ViewGroup.setBlur((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, sigma);
+		@}
+
+		[Foreign(Language.Java)]
+		bool SetShadowImpl(int color, float dx, float dy, float sigma)
+		@{
+			return com.fuse.android.views.ViewGroup.setShadow((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, color, dx, dy, sigma);
+		@}
+
+		[Foreign(Language.Java)]
+		void ClearShadow()
+		@{
+			com.fuse.android.views.ViewGroup.clearShadow((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()});
+			com.fuse.android.views.ViewGroup.clearBlur((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()});
 		@}
 
 		[Foreign(Language.Java)]

@@ -24,6 +24,11 @@ namespace Fuse.Elements
 		bool Measure(Element e, LayoutParams lp, out float2 size);
 	}
 
+	public interface INativeEffectsTreeRenderer
+	{
+		void EffectsChanged(Element e);
+	}
+
 	public partial class Element
 	{
 		public virtual ITreeRenderer TreeRenderer
@@ -128,6 +133,13 @@ namespace Fuse.Elements
 				t.RootingStarted(this);
 		}
 
+		void NotifyTreeRendererEffectsChanged()
+		{
+			var t = TreeRenderer as INativeEffectsTreeRenderer;
+			if (t != null)
+				t.EffectsChanged(this);
+		}
+
 		void NotifyTreeRendererRooted()
 		{
 			var t = TreeRenderer;
@@ -138,6 +150,7 @@ namespace Fuse.Elements
 				t.IsVisibleChanged(this, IsVisible);
 				t.IsEnabledChanged(this, IsEnabled);
 				t.ClipToBoundsChanged(this, ClipToBounds);
+				NotifyTreeRendererEffectsChanged();
 				t.HitTestModeChanged(this, HitTestMode != Fuse.Elements.HitTestMode.None);
 				if (HasChildren)
 					t.ZOrderChanged(this, GetCachedZOrder());
