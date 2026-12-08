@@ -131,6 +131,11 @@ namespace Fuse.Controls.Native
 
 		public void ClearEffects()
 		{
+			if (_colorMatrix != null)
+			{
+				_colorMatrix = null;
+				ClearColorMatrix();
+			}
 			ClearShadow();
 		}
 
@@ -147,6 +152,27 @@ namespace Fuse.Controls.Native
 		{
 			return SetBlurImpl(sigma);
 		}
+
+		float[] _colorMatrix;
+
+		public bool SetColorMatrix(float[] matrix)
+		{
+			_colorMatrix = _colorMatrix == null ? matrix : NativeColorMatrix.Concat(_colorMatrix, matrix);
+			SetColorMatrixImpl(_colorMatrix);
+			return true;
+		}
+
+		[Foreign(Language.Java)]
+		void SetColorMatrixImpl(float[] matrix)
+		@{
+			com.fuse.android.views.ViewGroup.setColorMatrix((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, matrix.copyArray());
+		@}
+
+		[Foreign(Language.Java)]
+		void ClearColorMatrix()
+		@{
+			com.fuse.android.views.ViewGroup.clearColorMatrix((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()});
+		@}
 
 		static int _maskImageCount;
 
