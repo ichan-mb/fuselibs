@@ -1,6 +1,7 @@
 using Uno;
 using Uno.UX;
 using Fuse.Elements;
+using Fuse.Controls.Native;
 
 
 namespace Fuse.Effects
@@ -63,6 +64,11 @@ namespace Fuse.Effects
 		}
 
 		public abstract void Render(DrawContext dc);
+
+		public virtual bool ApplyNative(INativeEffectTarget target)
+		{
+			return false;
+		}
 
 		public virtual bool Active { get { return true; } }
 
