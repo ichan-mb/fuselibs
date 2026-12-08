@@ -1,6 +1,7 @@
 using Uno;
 using Uno.Collections;
 using Uno.Testing;
+using Uno.UX;
 
 using Fuse.Controls;
 using Fuse.Controls.Native;
@@ -19,8 +20,17 @@ namespace Fuse.Effects.Test
 		public float2 ShadowOffset;
 		public float ShadowRadius;
 		public float BlurSigma;
+		public FileSource MaskFile;
+		public int MaskMode = -1;
 
 		public void ClearEffects() { Clears++; }
+
+		public bool SetMask(FileSource file, int mode)
+		{
+			MaskFile = file;
+			MaskMode = mode;
+			return true;
+		}
 
 		public bool SetBlur(float sigma)
 		{
@@ -146,6 +156,23 @@ namespace Fuse.Effects.Test
 				var target = new RecordingEffectTarget();
 				r.ApplyNativeEffects(target);
 				Assert.AreEqual(7, target.BlurSigma);
+			}
+		}
+
+		[Test]
+		public void MaskIsApplied()
+		{
+			var p = new global::UX.MaskRGBAWithWhite();
+			var host = new NativeEffectsRenderer();
+			host.Children.Add(p);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				Assert.IsTrue(host.EffectsChangedElements.Contains(p));
+				var target = new RecordingEffectTarget();
+				p.ApplyNativeEffects(target);
+				Assert.IsTrue(target.MaskFile != null);
+				Assert.AreEqual(2, target.MaskMode);
 			}
 		}
 

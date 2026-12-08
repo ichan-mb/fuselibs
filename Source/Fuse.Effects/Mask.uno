@@ -2,6 +2,7 @@ using Uno;
 using Uno.Graphics;
 using Uno.UX;
 
+using Fuse.Controls.Native;
 using Fuse.Internal;
 using Fuse.Nodes;
 
@@ -72,6 +73,14 @@ namespace Fuse.Effects
 					OnRenderingChanged();
 				}
 			}
+		}
+
+		public override bool ApplyNative(INativeEffectTarget target)
+		{
+			var file = File;
+			if (file == null)
+				return false;
+			return target.SetMask(file, (int)_mode);
 		}
 
 		public override VisualBounds ModifyRenderBounds( VisualBounds inBounds )
