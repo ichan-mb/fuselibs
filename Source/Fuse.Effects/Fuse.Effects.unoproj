@@ -22,6 +22,7 @@
     "Docs/**:file",
     "BasicEffect.uno:source",
     "Blur.uno:source",
+    "ColorAdjust.uno:source",
     "Desaturate.uno:source",
     "Duotone.uno:source",
     "DropShadow.uno:source",
