@@ -1,0 +1,20 @@
+<App Background="#F6F1EA">
+	<ClientPanel>
+		<Grid ColumnCount="2" RowCount="7" Margin="6">
+			<Panel Height="100" Background="#F6F1EA"><!-- shadow --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- shadow_spread --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa" Spread="0.5"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- shadow_color --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="14" Distance="9" Angle="45" Color="#ff0000cc"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- blur --><Panel Width="110" Height="50" Alignment="Center"><Rectangle Color="#ee3333" Width="55" Height="50" Alignment="Left"/><Rectangle Color="#3333ee" Width="55" Height="50" Alignment="Right"/><Blur Radius="3"/></Panel></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- desaturate --><Rectangle Width="110" Height="50" Alignment="Center"><LinearGradient><GradientStop Offset="0" Color="#ff0000"/><GradientStop Offset="1" Color="#0000ff"/></LinearGradient><Desaturate Amount="1"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- duotone --><Rectangle Width="110" Height="50" Alignment="Center"><LinearGradient><GradientStop Offset="0" Color="#ff0000"/><GradientStop Offset="1" Color="#0000ff"/></LinearGradient><Duotone Light="#ffee88" Shadow="#220044"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- halftone --><Rectangle Width="110" Height="50" Alignment="Center"><LinearGradient><GradientStop Offset="0" Color="#ff0000"/><GradientStop Offset="1" Color="#00aa00"/></LinearGradient><Halftone Spacing="6"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- mask_alpha --><Rectangle Width="110" Height="50" Color="#3B82F6" Alignment="Center"><Mask File="mask.png" Mode="Alpha"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- mask_gray --><Rectangle Width="110" Height="50" Color="#3B82F6" Alignment="Center"><Mask File="mask.png" Mode="Grayscale"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- mask_rgba --><Rectangle Width="110" Height="50" Color="#3B82F6" Alignment="Center"><Mask File="mask.png" Mode="RGBA"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- glass_rect --><Panel Width="110" Height="70" Alignment="Center"><Rectangle Width="70" Height="34" CornerRadius="8" Alignment="Center"><Glass Radius="6" Background="glassBgA"/></Rectangle><Panel ux:Name="glassBgA"><Rectangle Width="30" Height="30" Color="#ffee00" Alignment="Center"/><Rectangle><LinearGradient><GradientStop Offset="0" Color="#ff0066"/><GradientStop Offset="1" Color="#0066ff"/></LinearGradient></Rectangle></Panel></Panel></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- glass_circle --><Panel Width="110" Height="70" Alignment="Center"><Circle Width="50" Height="50" Alignment="Center"><Glass Radius="8" Background="glassBgB"/></Circle><Panel ux:Name="glassBgB"><Circle Width="34" Height="34" Color="#00dd88" Alignment="Center"/><Rectangle><LinearGradient><GradientStop Offset="0" Color="#ff0066"/><GradientStop Offset="1" Color="#0066ff"/></LinearGradient></Rectangle></Panel></Panel></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- desat_shadow --><Rectangle Width="110" Height="50" Color="#ee3333" CornerRadius="10" Alignment="Center"><Desaturate Amount="1"/><DropShadow Size="12" Distance="7" Angle="90" Color="#0000ffcc"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- blur_desat --><Panel Width="110" Height="50" Alignment="Center"><Rectangle Color="#ee3333" Width="55" Height="50" Alignment="Left"/><Rectangle Color="#33ee33" Width="55" Height="50" Alignment="Right"/><Blur Radius="2"/><Desaturate Amount="0.6"/></Panel></Panel>
+		</Grid>
+	</ClientPanel>
+</App>
