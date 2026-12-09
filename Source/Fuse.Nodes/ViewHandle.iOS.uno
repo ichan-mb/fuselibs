@@ -190,6 +190,31 @@ namespace Fuse.Controls.Native
 			}
 		@}
 
+		public bool SetTextInnerShadow(float4 color, float2 offset, float radius)
+		{
+			return SetTextInnerShadowImpl(color.X, color.Y, color.Z, color.W, offset.X, offset.Y, radius * 0.5f);
+		}
+
+		[Foreign(Language.ObjC)]
+		bool SetTextInnerShadowImpl(float r, float g, float b, float a, float offsetX, float offsetY, float radius)
+		@{
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			if (![view isKindOfClass:[UILabel class]])
+				return false;
+			InnerShadowView* shadow = [[InnerShadowView alloc] init];
+			shadow.red = r;
+			shadow.green = g;
+			shadow.blue = b;
+			shadow.shadowAlpha = a;
+			shadow.shadowOffsetValue = CGSizeMake(offsetX, offsetY);
+			shadow.radius = radius;
+			shadow.label = (UILabel*)view;
+			shadow.frame = view.bounds;
+			[view addSubview:shadow];
+			[shadow apply];
+			return true;
+		@}
+
 		public bool SetBlur(float sigma)
 		{
 			return AddFilter("gaussianBlur", "inputRadius", sigma);

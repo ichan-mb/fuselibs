@@ -59,6 +59,13 @@ namespace Fuse.Effects.Test
 
 		public float4 InnerShadowColor;
 		public float[] InnerShadowOutline;
+		public bool TextInnerShadow;
+		public bool SetTextInnerShadow(float4 color, float2 offset, float radius)
+		{
+			TextInnerShadow = true;
+			InnerShadowColor = color;
+			return true;
+		}
 		public bool SetInnerShadow(float4 color, float2 offset, float radius, float4 cornerRadius, float[] outline)
 		{
 			InnerShadowColor = color;
@@ -345,6 +352,27 @@ namespace Fuse.Effects.Test
 				target = new RecordingEffectTarget();
 				panel.ApplyNativeEffects(target);
 				Assert.AreEqual(0.5f, target.InnerShadowColor.W);
+				Assert.IsTrue(target.InnerShadowOutline == null);
+			}
+		}
+
+		[Test]
+		public void InnerShadowOnText()
+		{
+			var host = new NativeEffectsRenderer();
+			var text = new Text();
+			text.Value = "Inner";
+			var shadow = new InnerShadow();
+			shadow.Color = float4(0, 0, 0, 0.4f);
+			text.Children.Add(shadow);
+			host.Children.Add(text);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				var target = new RecordingEffectTarget();
+				text.ApplyNativeEffects(target);
+				Assert.IsTrue(target.TextInnerShadow);
+				Assert.AreEqual(0.4f, target.InnerShadowColor.W);
 				Assert.IsTrue(target.InnerShadowOutline == null);
 			}
 		}

@@ -54,6 +54,7 @@
     "Android/Java/HorizontalScrollView.java:java:Android",
     "Android/Java/VerticalScrollView.java:java:Android",
     "Android/Java/ViewGroup.java:java:Android",
+    "Android/Java/TextInnerShadow.java:java:Android",
     "Android/Java/CanvasViewGroup.java:java:Android",
     "Android/Java/VideoView.java:java:Android",
     "Android/Java/ScalableType.java:java:Android",
