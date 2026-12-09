@@ -378,6 +378,28 @@ namespace Fuse.Effects.Test
 		}
 
 		[Test]
+		public void InnerShadowOnImage()
+		{
+			var host = new NativeEffectsRenderer();
+			var image = new Image();
+			image.Width = 100;
+			image.Height = 60;
+			var shadow = new InnerShadow();
+			shadow.Color = float4(0, 0, 0, 0.5f);
+			image.Children.Add(shadow);
+			host.Children.Add(image);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				var target = new RecordingEffectTarget();
+				image.ApplyNativeEffects(target);
+				Assert.IsFalse(target.TextInnerShadow);
+				Assert.AreEqual(0.5f, target.InnerShadowColor.W);
+				Assert.IsTrue(target.InnerShadowOutline == null);
+			}
+		}
+
+		[Test]
 		public void HalftoneIsApplied()
 		{
 			var host = new NativeEffectsRenderer();

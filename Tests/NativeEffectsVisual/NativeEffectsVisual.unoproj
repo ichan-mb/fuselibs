@@ -6,6 +6,7 @@
   ],
   "Includes": [
     "MainView.ux:UX",
-    "mask.png:Bundle"
+    "mask.png:Bundle",
+    "photo.png:Bundle"
   ]
 }
