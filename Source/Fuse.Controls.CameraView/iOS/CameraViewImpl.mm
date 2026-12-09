@@ -17,6 +17,37 @@
 - (instancetype)initWithResolve:(void(^)(id,int))resolve reject:(void(^)(NSString*))reject state:(void*)state cameraView:(void*)cameraView;
 @end
 
+@interface FCVQueueGate : NSObject
+@property (nonatomic) BOOL granted;
+- (instancetype)initSuspending:(dispatch_queue_t)queue;
+- (void)resume;
+@end
+
+@implementation FCVQueueGate {
+	dispatch_queue_t _queue;
+	BOOL _suspended;
+}
+
+- (instancetype)initSuspending:(dispatch_queue_t)queue {
+	if (self = [super init]) {
+		_queue = queue;
+		_suspended = YES;
+		dispatch_suspend(queue);
+	}
+	return self;
+}
+
+- (void)resume {
+	@synchronized (self) {
+		if (!_suspended)
+			return;
+		_suspended = NO;
+		dispatch_resume(_queue);
+	}
+}
+
+@end
+
 namespace fcv {
 
 	static AVCaptureVideoOrientation VideoOrientationFromInterfaceOrientation(UIInterfaceOrientation orientation) {
@@ -147,6 +178,7 @@ namespace fcv {
 		avState->focusMode = nil;
 		avState->mirrorMode = nil;
 		avState->errorCallback = nil;
+		avState->permissionGate = nil;
 		avState->recordingSession = NULL;
 		avState->queue = NULL;
 		free(avState);
@@ -295,6 +327,11 @@ namespace fcv {
 		cameraView->videoOptions.stabilizationEnabled = true;
 
 		auto configureSession = ^{
+			if (cameraView->disposeRequested) {
+				onReject(@"Camera view was disposed");
+				return;
+			}
+
 			[avState->session beginConfiguration];
 			avState->session.sessionPreset = AVCaptureSessionPresetPhoto;
 
@@ -393,20 +430,18 @@ namespace fcv {
 
 			case AVAuthorizationStatusNotDetermined: {
 				dispatch_queue_t queue = avState->queue;
-				dispatch_suspend(queue);
-				bool* isPermissionGranted = (bool*)malloc(sizeof(bool));
-				*isPermissionGranted = false;
+				FCVQueueGate* gate = [[FCVQueueGate alloc] initSuspending:queue];
+				avState->permissionGate = gate;
 				dispatch_async(queue, ^{
-					if (*isPermissionGranted) {
+					if (gate.granted && !cameraView->disposeRequested) {
 						configureSession();
 					} else {
-						onReject(@"Permission to camera denied");
+						onReject(gate.granted ? @"Camera view was disposed" : @"Permission to camera denied");
 					}
-					free(isPermissionGranted);
 				});
 				[AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL permissionGranted) {
-					*isPermissionGranted = permissionGranted;
-					dispatch_resume(queue);
+					gate.granted = permissionGranted;
+					[gate resume];
 				}];
 				break;
 			}
@@ -1467,6 +1502,8 @@ namespace fcv {
 
 	void dispose(disposable_t disposable) {
 		CameraView* cameraView = (CameraView*)disposable;
+		cameraView->disposeRequested = true;
+		[(FCVQueueGate*)cameraView->avState->permissionGate resume];
 		dispatch_queue_t queue = cameraView->avState->queue;
 		dispatch_async(queue, ^{
 			dispose(cameraView->avState);

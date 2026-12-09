@@ -1244,7 +1244,7 @@ namespace Fuse.Controls.iOS
 		[Foreign(Language.ObjC)]
 		static byte[] TakeStatisticsHistogram(ObjC.Object statistics)
 		@{
-			NSData* data = fcv::statisticsHistogram((void*)statistics);
+			NSData* data = fcv::statisticsHistogram((__bridge void*)statistics);
 			if (!data || data.length == 0)
 				return nil;
 
@@ -1258,7 +1258,7 @@ namespace Fuse.Controls.iOS
 		[Foreign(Language.ObjC)]
 		static byte[] TakeStatisticsLuma(ObjC.Object statistics)
 		@{
-			NSData* data = fcv::statisticsLuma((void*)statistics);
+			NSData* data = fcv::statisticsLuma((__bridge void*)statistics);
 			if (!data || data.length == 0)
 				return nil;
 
@@ -1271,14 +1271,14 @@ namespace Fuse.Controls.iOS
 		[Foreign(Language.ObjC)]
 		static int StatisticsLumaWidth(ObjC.Object statistics)
 		@{
-			return fcv::statisticsLumaWidth((void*)statistics);
+			return fcv::statisticsLumaWidth((__bridge void*)statistics);
 		@}
 
 		[Require("source.include", "iOS/CameraViewImpl.h")]
 		[Foreign(Language.ObjC)]
 		static int StatisticsLumaHeight(ObjC.Object statistics)
 		@{
-			return fcv::statisticsLumaHeight((void*)statistics);
+			return fcv::statisticsLumaHeight((__bridge void*)statistics);
 		@}
 
 		[Require("source.include", "iOS/CameraViewImpl.h")]
@@ -1431,8 +1431,9 @@ namespace Fuse.Controls.iOS
 		{
 			if (_isDisposed)
 				return;
-			if (_impl == null)
+			if (_impl == null && _cameraFuture != null)
 				_cameraFuture.Cancel();
+			_cameraFuture = null;
 			base.Dispose();
 			_host = null;
 			if (_impl != null)

@@ -96,6 +96,7 @@ struct AVState {
 		NSString* focusMode;
 		NSString* mirrorMode;
 		id errorCallback;
+		id permissionGate;
 		NSMutableArray* pendingPhotoDelegates;
 		RecordingSession* recordingSession;
 		dispatch_queue_t queue;
@@ -110,6 +111,7 @@ struct AVState {
 		CaptureState captureState;
 		CameraFacing cameraFacing;
 		VideoOptions videoOptions;
+		volatile bool disposeRequested;
 	};
 
 
