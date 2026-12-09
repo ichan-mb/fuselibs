@@ -142,13 +142,13 @@ namespace Fuse.Controls.Native
 		public bool SetShadow(float4 color, float2 offset, float radius, float spread)
 		{
 			var scale = 1.0f / Math.Max(1.0f - spread, 1e-4f);
-			SetShadowImpl(color.X, color.Y, color.Z, Math.Min(1.0f, color.W * scale), offset.X, offset.Y, radius);
+			SetShadowImpl(color.X, color.Y, color.Z, Math.Min(1.0f, color.W * scale), offset.X, offset.Y, radius * 0.5f);
 			return true;
 		}
 
 		public bool SetInnerShadow(float4 color, float2 offset, float radius, float4 cornerRadius, bool circle)
 		{
-			return SetInnerShadowImpl(color.X, color.Y, color.Z, color.W, offset.X, offset.Y, radius, cornerRadius.X, cornerRadius.Y, cornerRadius.Z, cornerRadius.W, circle);
+			return SetInnerShadowImpl(color.X, color.Y, color.Z, color.W, offset.X, offset.Y, radius * 0.5f, cornerRadius.X, cornerRadius.Y, cornerRadius.Z, cornerRadius.W, circle);
 		}
 
 		[Foreign(Language.ObjC)]
