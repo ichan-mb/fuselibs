@@ -37,6 +37,59 @@ namespace Fuse.Controls.Native
 			return result;
 		}
 
+		public static float[] Contrast(float contrast)
+		{
+			var t = 0.5f * (1.0f - contrast);
+			return new float[] { contrast, 0, 0, 0, t,  0, contrast, 0, 0, t,  0, 0, contrast, 0, t,  0, 0, 0, 1, 0 };
+		}
+
+		public static float[] Brightness(float brightness)
+		{
+			return new float[] { 1, 0, 0, 0, brightness,  0, 1, 0, 0, brightness,  0, 0, 1, 0, brightness,  0, 0, 0, 1, 0 };
+		}
+
+		public static float[] HueRotate(float degrees)
+		{
+			var radians = degrees * (Math.PIf / 180.0f);
+			var c = Math.Cos(radians);
+			var s = Math.Sin(radians);
+			return new float[] {
+				0.213f + c * 0.787f - s * 0.213f, 0.715f - c * 0.715f - s * 0.715f, 0.072f - c * 0.072f + s * 0.928f, 0, 0,
+				0.213f - c * 0.213f + s * 0.143f, 0.715f + c * 0.285f + s * 0.140f, 0.072f - c * 0.072f - s * 0.283f, 0, 0,
+				0.213f - c * 0.213f - s * 0.787f, 0.715f - c * 0.715f + s * 0.715f, 0.072f + c * 0.928f + s * 0.072f, 0, 0,
+				0, 0, 0, 1, 0 };
+		}
+
+		public static float[] Invert(float amount)
+		{
+			var k = 1.0f - 2.0f * amount;
+			return new float[] { k, 0, 0, 0, amount,  0, k, 0, 0, amount,  0, 0, k, 0, amount,  0, 0, 0, 1, 0 };
+		}
+
+		public static float[] Tint(float4 color)
+		{
+			var k = 1.0f - color.W;
+			return new float[] { k, 0, 0, 0, color.W * color.X,  0, k, 0, 0, color.W * color.Y,  0, 0, k, 0, color.W * color.Z,  0, 0, 0, 1, 0 };
+		}
+
+		public static float[] Adjust(float brightness, float contrast, float saturation, float hue, float invert, float4 tint)
+		{
+			var m = Identity();
+			if (contrast != 1.0f)
+				m = Concat(m, Contrast(contrast));
+			if (brightness != 0.0f)
+				m = Concat(m, Brightness(brightness));
+			if (saturation != 1.0f)
+				m = Concat(m, Saturation(1.0f - saturation));
+			if (hue != 0.0f)
+				m = Concat(m, HueRotate(hue));
+			if (invert != 0.0f)
+				m = Concat(m, Invert(invert));
+			if (tint.W != 0.0f)
+				m = Concat(m, Tint(tint));
+			return m;
+		}
+
 		public static float[] Saturation(float amount)
 		{
 			var w0 = 0.299f * amount;

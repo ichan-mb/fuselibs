@@ -269,6 +269,49 @@ namespace Fuse.Effects.Test
 		}
 
 		[Test]
+		public void ColorAdjustMatrix()
+		{
+			var host = new NativeEffectsRenderer();
+			var r = new Rectangle();
+			var adjust = new ColorAdjust();
+			r.Children.Add(adjust);
+			host.Children.Add(r);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				var target = new RecordingEffectTarget();
+				target.ColorMatrix = null;
+				r.ApplyNativeEffects(target);
+				Assert.IsTrue(target.ColorMatrix == null);
+
+				adjust.Invert = 1;
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(-1, target.ColorMatrix[0], 1e-4f);
+				Assert.AreEqual(1, target.ColorMatrix[4], 1e-4f);
+				Assert.AreEqual(1, target.ColorMatrix[15 + 3], 1e-4f);
+
+				adjust.Invert = 0;
+				adjust.Saturation = 0;
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(0.299f, target.ColorMatrix[0], 1e-4f);
+				Assert.AreEqual(0.587f, target.ColorMatrix[1], 1e-4f);
+
+				adjust.Saturation = 1;
+				adjust.Tint = float4(1, 0, 0, 1);
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(0, target.ColorMatrix[0], 1e-4f);
+				Assert.AreEqual(1, target.ColorMatrix[4], 1e-4f);
+				Assert.AreEqual(0, target.ColorMatrix[9], 1e-4f);
+
+				adjust.Tint = float4(0);
+				adjust.Hue = 360;
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(1, target.ColorMatrix[0], 1e-3f);
+				Assert.AreEqual(0, target.ColorMatrix[1], 1e-3f);
+			}
+		}
+
+		[Test]
 		public void HalftoneIsApplied()
 		{
 			var host = new NativeEffectsRenderer();
