@@ -8,6 +8,7 @@ namespace Fuse.Effects
 {
 	/** Desaturates an @Element.
 		@examples Docs/Desaturate/Examples.md
+		@remarks Docs/Desaturate/Remarks.md
 	*/
 	public sealed class Desaturate : BasicEffect
 	{
