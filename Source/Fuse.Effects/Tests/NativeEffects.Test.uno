@@ -328,7 +328,10 @@ namespace Fuse.Effects.Test
 			var shadow = new InnerShadow();
 			shadow.Color = float4(1, 0, 0, 0.5f);
 			c.Children.Add(shadow);
+			var panel = new Panel();
+			panel.Children.Add(new InnerShadow());
 			host.Children.Add(c);
+			host.Children.Add(panel);
 
 			using (var root = TestRootPanel.CreateWithChild(host))
 			{
@@ -336,6 +339,11 @@ namespace Fuse.Effects.Test
 				c.ApplyNativeEffects(target);
 				Assert.AreEqual(0.5f, target.InnerShadowColor.W);
 				Assert.IsTrue(target.InnerShadowCircle);
+
+				target = new RecordingEffectTarget();
+				panel.ApplyNativeEffects(target);
+				Assert.AreEqual(0.5f, target.InnerShadowColor.W);
+				Assert.IsFalse(target.InnerShadowCircle);
 			}
 		}
 
