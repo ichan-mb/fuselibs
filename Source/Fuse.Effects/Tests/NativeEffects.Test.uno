@@ -270,7 +270,7 @@ namespace Fuse.Effects.Test
 			var duotone = new Duotone();
 			duotone.Light = float3(0, 1, 0);
 			duotone.Shadow = float3(0, 0, 1);
-			var m = NativeColorMatrix.Duotone(duotone.Shadow, duotone.Light, 1);
+			var m = NativeColorMatrix.Duotone(duotone.Shadow, duotone.Light, 1).ToArray();
 			Assert.AreEqual(0, m[4], 1e-4f);
 			Assert.AreEqual(0, m[9], 1e-4f);
 			Assert.AreEqual(1, m[14], 1e-4f);
