@@ -36,7 +36,7 @@ namespace Fuse.Effects
 
 		public override bool ApplyNative(INativeEffectTarget target)
 		{
-			return target.SetColorMatrix(NativeColorMatrix.Saturation(Amount));
+			return target.SetColorMatrix(NativeColorMatrix.Saturation(Amount).ToArray());
 		}
 
 		protected override void OnRender(DrawContext dc, Rect elementRect)
