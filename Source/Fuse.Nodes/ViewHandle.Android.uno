@@ -176,6 +176,22 @@ namespace Fuse.Controls.Native
 		void ClearInnerShadow()
 		@{
 			com.fuse.android.views.ViewGroup.clearInnerShadow((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()});
+			com.fuse.android.views.TextInnerShadow.clear((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()});
+		@}
+
+		public bool SetTextInnerShadow(float4 color, float2 offset, float radius)
+		{
+			var argb = ((int)(color.W * 255.0f + 0.5f) << 24)
+				| ((int)(color.X * 255.0f + 0.5f) << 16)
+				| ((int)(color.Y * 255.0f + 0.5f) << 8)
+				| (int)(color.Z * 255.0f + 0.5f);
+			return SetTextInnerShadowImpl(argb, offset.X, offset.Y, radius / 2.0f);
+		}
+
+		[Foreign(Language.Java)]
+		bool SetTextInnerShadowImpl(int color, float dx, float dy, float sigma)
+		@{
+			return com.fuse.android.views.TextInnerShadow.set((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, color, dx, dy, sigma);
 		@}
 
 		public Func<object, ViewHandle> ResolveView;

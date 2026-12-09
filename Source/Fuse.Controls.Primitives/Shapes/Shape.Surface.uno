@@ -11,6 +11,8 @@ namespace Fuse.Controls
 		internal override bool NativeOutlineDependsOnSize { get { return true; } }
 		internal virtual float4 NativeCornerRadiusValue { get { return float4(0); } }
 
+		bool Fuse.Controls.Native.INativeEffectShape.NativeOutlineFromText { get { return false; } }
+
 		float4 Fuse.Controls.Native.INativeEffectShape.NativeCornerRadius { get { return NativeCornerRadiusValue; } }
 
 		float[] Fuse.Controls.Native.INativeEffectShape.NativeOutline

@@ -21,6 +21,7 @@
 			<Panel Height="100" Background="#F6F1EA"><!-- innershadow_circle --><Circle Width="70" Height="70" Color="#3b82f6" Alignment="Center"><InnerShadow Size="14" Distance="5" Angle="45" Color="#ff0000cc"/></Circle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- innershadow_star --><Star Width="80" Height="80" Points="5" Color="#fbbf24" Alignment="Center"><InnerShadow Size="10" Distance="3" Angle="90" Color="#000000aa"/></Star></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- innershadow_path --><Path Width="90" Height="60" Color="#34d399" Alignment="Center" Data="M0,60 L0,20 C0,0 30,0 45,20 C60,40 90,40 90,20 L90,60 Z"><InnerShadow Size="10" Distance="3" Angle="90" Color="#000000aa"/></Path></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- innershadow_text --><Text Value="Inner" FontSize="44" TextColor="#3b82f6" Alignment="Center"><InnerShadow Size="6" Distance="3" Angle="90" Color="#000000cc"/></Text></Panel>
 		</Grid>
 	</ClientPanel>
 </App>

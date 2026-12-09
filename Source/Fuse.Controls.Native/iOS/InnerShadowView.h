@@ -13,8 +13,17 @@
 @property (nonatomic) CGFloat bottomRight;
 @property (nonatomic) CGFloat bottomLeft;
 @property (nonatomic, copy) NSArray<NSNumber*>* outline;
+@property (nonatomic, weak) UILabel* label;
 
 - (instancetype)init;
 - (void)apply;
 
 @end
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+void FCVRefreshTextInnerShadows(UIView* view);
+#ifdef __cplusplus
+}
+#endif

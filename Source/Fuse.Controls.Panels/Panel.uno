@@ -29,6 +29,7 @@ namespace Fuse.Controls
 	{
 		float4 Fuse.Controls.Native.INativeEffectShape.NativeCornerRadius { get { return float4(0); } }
 		float[] Fuse.Controls.Native.INativeEffectShape.NativeOutline { get { return null; } }
+		bool Fuse.Controls.Native.INativeEffectShape.NativeOutlineFromText { get { return false; } }
 
 		[UXOriginSetter("SetColor")]
 		/**
