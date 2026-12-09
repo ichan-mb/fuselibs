@@ -349,18 +349,20 @@ public class ViewGroup extends android.widget.FrameLayout {
 		if (_colorFilter == null) {
 			_useDrawColor = false;
 			setLayerType(LAYER_TYPE_NONE, null);
-			return;
-		}
-		boolean overflowing = _hasShadow || _maskBitmap != null || _backdropView != null || _hasRenderEffect;
-		if (overflowing) {
-			_useDrawColor = true;
-			setLayerType(LAYER_TYPE_NONE, null);
 		} else {
-			_useDrawColor = false;
-			android.graphics.Paint paint = new android.graphics.Paint();
-			paint.setColorFilter(_colorFilter);
-			setLayerType(LAYER_TYPE_HARDWARE, paint);
+			boolean overflowing = _hasShadow || _maskBitmap != null || _backdropView != null || _hasRenderEffect;
+			if (overflowing) {
+				_useDrawColor = true;
+				setLayerType(LAYER_TYPE_NONE, null);
+			} else {
+				_useDrawColor = false;
+				android.graphics.Paint paint = new android.graphics.Paint();
+				paint.setColorFilter(_colorFilter);
+				setLayerType(LAYER_TYPE_HARDWARE, paint);
+			}
 		}
+		if (_hasShadow || _maskBitmap != null || _backdropView != null || _useDrawColor)
+			setWillNotDraw(false);
 	}
 
 	public static void clearBlur(android.view.View view) {

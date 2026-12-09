@@ -209,21 +209,27 @@ namespace Fuse.Controls.Native
 			{
 				size_t w = CGImageGetWidth(cgImage);
 				size_t h = CGImageGetHeight(cgImage);
-				CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray();
-				CGContextRef grayContext = CGBitmapContextCreate(NULL, w, h, 8, w, gray, kCGImageAlphaNone);
-				CGColorSpaceRelease(gray);
-				if (grayContext == NULL)
+				CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+				CGContextRef rgbContext = CGBitmapContextCreate(NULL, w, h, 8, w * 4, rgb, kCGImageAlphaPremultipliedLast);
+				CGColorSpaceRelease(rgb);
+				if (rgbContext == NULL)
 					return false;
-				CGContextDrawImage(grayContext, CGRectMake(0, 0, w, h), cgImage);
+				CGContextDrawImage(rgbContext, CGRectMake(0, 0, w, h), cgImage);
 				CGContextRef alphaContext = CGBitmapContextCreate(NULL, w, h, 8, w, NULL, kCGImageAlphaOnly);
 				if (alphaContext == NULL)
 				{
-					CGContextRelease(grayContext);
+					CGContextRelease(rgbContext);
 					return false;
 				}
-				memcpy(CGBitmapContextGetData(alphaContext), CGBitmapContextGetData(grayContext), w * h);
+				const uint8_t* source = (const uint8_t*)CGBitmapContextGetData(rgbContext);
+				uint8_t* destination = (uint8_t*)CGBitmapContextGetData(alphaContext);
+				size_t sourceRow = CGBitmapContextGetBytesPerRow(rgbContext);
+				size_t destinationRow = CGBitmapContextGetBytesPerRow(alphaContext);
+				for (size_t y = 0; y < h; y++)
+					for (size_t x = 0; x < w; x++)
+						destination[y * destinationRow + x] = source[y * sourceRow + x * 4];
 				CGImageRef alphaImage = CGBitmapContextCreateImage(alphaContext);
-				CGContextRelease(grayContext);
+				CGContextRelease(rgbContext);
 				CGContextRelease(alphaContext);
 				UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
 				CALayer* mask = [CALayer layer];
