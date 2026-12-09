@@ -21,7 +21,7 @@ namespace Fuse.Effects
 		public float Brightness
 		{
 			get { return _brightness; }
-			set { if (_brightness != value) { _brightness = value; OnRenderingChanged(); } }
+			set { if (_brightness != value) { _brightness = value; _matrixValid = false; OnRenderingChanged(); } }
 		}
 
 		float _contrast = 1;
@@ -29,7 +29,7 @@ namespace Fuse.Effects
 		public float Contrast
 		{
 			get { return _contrast; }
-			set { if (_contrast != value) { _contrast = value; OnRenderingChanged(); } }
+			set { if (_contrast != value) { _contrast = value; _matrixValid = false; OnRenderingChanged(); } }
 		}
 
 		float _saturation = 1;
@@ -37,7 +37,7 @@ namespace Fuse.Effects
 		public float Saturation
 		{
 			get { return _saturation; }
-			set { if (_saturation != value) { _saturation = value; OnRenderingChanged(); } }
+			set { if (_saturation != value) { _saturation = value; _matrixValid = false; OnRenderingChanged(); } }
 		}
 
 		float _hue = 0;
@@ -45,7 +45,7 @@ namespace Fuse.Effects
 		public float Hue
 		{
 			get { return _hue; }
-			set { if (_hue != value) { _hue = value; OnRenderingChanged(); } }
+			set { if (_hue != value) { _hue = value; _matrixValid = false; OnRenderingChanged(); } }
 		}
 
 		float _invert = 0;
@@ -53,7 +53,7 @@ namespace Fuse.Effects
 		public float Invert
 		{
 			get { return _invert; }
-			set { if (_invert != value) { _invert = value; OnRenderingChanged(); } }
+			set { if (_invert != value) { _invert = value; _matrixValid = false; OnRenderingChanged(); } }
 		}
 
 		float4 _tint = float4(0);
@@ -61,7 +61,7 @@ namespace Fuse.Effects
 		public float4 Tint
 		{
 			get { return _tint; }
-			set { if (_tint != value) { _tint = value; OnRenderingChanged(); } }
+			set { if (_tint != value) { _tint = value; _matrixValid = false; OnRenderingChanged(); } }
 		}
 
 		public override bool Active
@@ -72,16 +72,26 @@ namespace Fuse.Effects
 			}
 		}
 
-		internal float[] Matrix
+		bool _matrixValid;
+		ColorMatrix _matrix;
+		ColorMatrix Matrix
 		{
-			get { return NativeColorMatrix.Adjust(_brightness, _contrast, _saturation, _hue, _invert, _tint); }
+			get
+			{
+				if (!_matrixValid)
+				{
+					_matrix = NativeColorMatrix.Adjust(_brightness, _contrast, _saturation, _hue, _invert, _tint);
+					_matrixValid = true;
+				}
+				return _matrix;
+			}
 		}
 
 		public override bool ApplyNative(INativeEffectTarget target)
 		{
 			if (!Active)
 				return true;
-			return target.SetColorMatrix(Matrix);
+			return target.SetColorMatrix(Matrix.ToArray());
 		}
 
 		protected override void OnRender(DrawContext dc, Rect elementRect)
@@ -95,7 +105,7 @@ namespace Fuse.Effects
 
 			var m = Matrix;
 			Drawer.Instance.Draw(dc, Element, elementRect, original.ColorBuffer,
-				float4(m[0], m[1], m[2], m[4]), float4(m[5], m[6], m[7], m[9]), float4(m[10], m[11], m[12], m[14]));
+				float4(m.Mix[0].XYZ, m.Offset.X), float4(m.Mix[1].XYZ, m.Offset.Y), float4(m.Mix[2].XYZ, m.Offset.Z));
 
 			if defined(FUSELIBS_DEBUG_DRAW_RECTS)
 				DrawRectVisualizer.Capture(elementRect.Minimum, elementRect.Size, Element.WorldTransform, dc);

@@ -75,7 +75,7 @@ namespace Fuse.Effects
 
 		public override bool ApplyNative(INativeEffectTarget target)
 		{
-			return target.SetColorMatrix(NativeColorMatrix.Duotone(_shadow, _light, Amount));
+			return target.SetColorMatrix(NativeColorMatrix.Duotone(_shadow, _light, Amount).ToArray());
 		}
 
 		protected override void OnRender(DrawContext dc, Rect elementRect)
