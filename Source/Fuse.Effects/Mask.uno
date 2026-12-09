@@ -10,6 +10,7 @@ namespace Fuse.Effects
 {
 	/** Masks an @Element to an image.
 		@examples Docs/Mask/Examples.md
+		@remarks Docs/Mask/Remarks.md
 	*/
 	public sealed class Mask : BasicEffect, IImageContainerOwner
 	{

@@ -22,6 +22,10 @@ namespace Fuse.Effects
 	We need to set the `Background` property of the `Glass` behavior to the Element that will act as a background so it will get blurred out.
 	If we don't set it, The `Glass` behavior will try to find the background from the sibling element where `Glass` behavior is attached
 
+	## Native views
+
+	On iOS and Android, which render with native views by default, the glass blurs what is behind it. On iOS that is everything behind the element, not only the `Background` element, and `LumaRange` is not applied. On Android the `Background` element is drawn into a small bitmap and blurred, and the glass repaints when that element changes.
+
 	*/
 	public class Glass : Behavior, IPropertyListener
 	{
