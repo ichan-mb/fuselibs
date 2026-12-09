@@ -63,6 +63,8 @@ namespace Fuse.Effects
 
 		public override bool Active { get { return Color.W > 0.0f; } }
 
+		public override bool UsesNativeShape { get { return true; } }
+
 		public override bool ApplyNative(INativeEffectTarget target)
 		{
 			if (!Active)
@@ -70,7 +72,7 @@ namespace Fuse.Effects
 			var shape = Element as INativeEffectShape;
 			if (shape == null)
 				return false;
-			return target.SetInnerShadow(Color, Offset, Size, shape.NativeCornerRadius, shape.NativeIsEllipse);
+			return target.SetInnerShadow(Color, Offset, Size, shape.NativeCornerRadius, shape.NativeOutline);
 		}
 
 		protected override void OnRender(DrawContext dc, Rect elementRect)

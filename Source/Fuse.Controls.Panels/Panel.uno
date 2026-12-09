@@ -28,7 +28,7 @@ namespace Fuse.Controls
 	public partial class Panel: LayoutControl, ISurfaceDrawable, Fuse.Controls.Native.INativeEffectShape
 	{
 		float4 Fuse.Controls.Native.INativeEffectShape.NativeCornerRadius { get { return float4(0); } }
-		bool Fuse.Controls.Native.INativeEffectShape.NativeIsEllipse { get { return false; } }
+		float[] Fuse.Controls.Native.INativeEffectShape.NativeOutline { get { return null; } }
 
 		[UXOriginSetter("SetColor")]
 		/**

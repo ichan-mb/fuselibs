@@ -65,6 +65,11 @@ namespace Fuse.Effects
 
 		public abstract void Render(DrawContext dc);
 
+		public virtual bool UsesNativeShape
+		{
+			get { return false; }
+		}
+
 		public virtual bool ApplyNative(INativeEffectTarget target)
 		{
 			return false;

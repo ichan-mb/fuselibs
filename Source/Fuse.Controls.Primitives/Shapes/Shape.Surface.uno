@@ -5,8 +5,74 @@ using Fuse.Drawing;
 
 namespace Fuse.Controls
 {
-	public abstract partial class Shape
+	public abstract partial class Shape : Fuse.Controls.Native.INativeEffectShape
 	{
+		internal virtual IList<LineSegment> GetOutlineSegments() { return null; }
+		internal override bool NativeOutlineDependsOnSize { get { return true; } }
+		internal virtual float4 NativeCornerRadiusValue { get { return float4(0); } }
+
+		float4 Fuse.Controls.Native.INativeEffectShape.NativeCornerRadius { get { return NativeCornerRadiusValue; } }
+
+		float[] Fuse.Controls.Native.INativeEffectShape.NativeOutline
+		{
+			get
+			{
+				var segments = GetOutlineSegments();
+				return segments == null ? null : EncodeOutline(segments);
+			}
+		}
+
+		static float[] EncodeOutline(IList<LineSegment> segments)
+		{
+			var curves = new List<LineSegment>();
+			var current = float2(0);
+			var start = float2(0);
+			for (int i = 0; i < segments.Count; i++)
+			{
+				var segment = segments[i];
+				switch (segment.Type)
+				{
+					case LineSegmentType.Move:
+						current = start = segment.To;
+						curves.Add(segment);
+						break;
+					case LineSegmentType.EllipticArc:
+						SurfaceUtil.EllipticArcToBezierCurve(current, segment, curves);
+						current = segment.To;
+						break;
+					case LineSegmentType.Close:
+						current = start;
+						curves.Add(segment);
+						break;
+					default:
+						current = segment.To;
+						curves.Add(segment);
+						break;
+				}
+			}
+
+			var result = new float[curves.Count * 7];
+			for (int i = 0; i < curves.Count; i++)
+			{
+				var segment = curves[i];
+				var o = i * 7;
+				result[o] = segment.Type == LineSegmentType.Move ? 0 : segment.Type == LineSegmentType.Straight ? 1 : segment.Type == LineSegmentType.BezierCurve ? 2 : 3;
+				if (segment.Type != LineSegmentType.Close)
+				{
+					result[o + 1] = segment.To.X;
+					result[o + 2] = segment.To.Y;
+				}
+				if (segment.Type == LineSegmentType.BezierCurve)
+				{
+					result[o + 3] = segment.A.X;
+					result[o + 4] = segment.A.Y;
+					result[o + 5] = segment.B.X;
+					result[o + 6] = segment.B.Y;
+				}
+			}
+			return result;
+		}
+
 		virtual protected bool NeedSurface { get { return true; } }
 
 		bool _surfacePathDirty;
@@ -41,6 +107,7 @@ namespace Fuse.Controls
 		{
 			_surfacePathDirty = true;
 			InvalidateVisual();
+			NativeOutlineChanged();
 		}
 
 		void IDrawObjectWatcherFeedback.Changed(object obj)

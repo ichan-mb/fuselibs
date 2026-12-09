@@ -32,7 +32,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 	private float _innerDy;
 	private float _innerSigma;
 	private float[] _innerCorners;
-	private boolean _innerCircle;
+	private float[] _innerOutline;
 	private android.graphics.Bitmap _innerBitmap;
 	private int _innerX;
 	private int _innerY;
@@ -474,7 +474,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 	private final android.graphics.Rect _maskDst = new android.graphics.Rect();
 	private final int[] _extractOffset = new int[2];
 
-	public static boolean setInnerShadow(android.view.View view, int color, float dx, float dy, float sigma, float[] corners, boolean circle) {
+	public static boolean setInnerShadow(android.view.View view, int color, float dx, float dy, float sigma, float[] corners, float[] outline) {
 		if (!(view instanceof ViewGroup))
 			return false;
 		ViewGroup group = (ViewGroup)view;
@@ -487,7 +487,11 @@ public class ViewGroup extends android.widget.FrameLayout {
 		group._innerCorners = new float[8];
 		for (int i = 0; i < 8; i++)
 			group._innerCorners[i] = corners[i] * density;
-		group._innerCircle = circle;
+		group._innerOutline = outline;
+		if (outline != null)
+			for (int i = 0; i < outline.length; i++)
+				if (i % 7 != 0)
+					outline[i] *= density;
 		group.dropInnerCache();
 		group.setWillNotDraw(false);
 		group.invalidate();
@@ -515,8 +519,20 @@ public class ViewGroup extends android.widget.FrameLayout {
 	private void buildInnerShape(int w, int h) {
 		_innerShape.rewind();
 		android.graphics.RectF rect = new android.graphics.RectF(0, 0, w, h);
-		if (_innerCircle) {
-			_innerShape.addOval(rect, android.graphics.Path.Direction.CW);
+		if (_innerOutline != null) {
+			for (int i = 0; i + 6 < _innerOutline.length; i += 7) {
+				int type = (int)_innerOutline[i];
+				float x = _innerOutline[i + 1];
+				float y = _innerOutline[i + 2];
+				if (type == 0)
+					_innerShape.moveTo(x, y);
+				else if (type == 1)
+					_innerShape.lineTo(x, y);
+				else if (type == 2)
+					_innerShape.cubicTo(_innerOutline[i + 3], _innerOutline[i + 4], _innerOutline[i + 5], _innerOutline[i + 6], x, y);
+				else
+					_innerShape.close();
+			}
 		} else {
 			float limit = Math.min(w, h) / 2f;
 			float[] c = new float[8];
