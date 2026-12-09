@@ -127,6 +127,7 @@ namespace Fuse.Controls.Native
 				ClearColorMatrix();
 			}
 			ClearShadow();
+			ClearInnerShadow();
 		}
 
 		public bool SetShadow(float4 color, float2 offset, float radius, float spread)
@@ -138,6 +139,30 @@ namespace Fuse.Controls.Native
 			var spreadFactor = 1.0f / Math.Max(1.0f - spread, 1e-4f);
 			return SetShadowImpl(argb, offset.X, offset.Y, radius / 2.0f, spreadFactor * spreadFactor);
 		}
+
+		public bool SetInnerShadow(float4 color, float2 offset, float radius, float4 cornerRadius, bool circle)
+		{
+			var argb = ((int)(color.W * 255.0f + 0.5f) << 24)
+				| ((int)(color.X * 255.0f + 0.5f) << 16)
+				| ((int)(color.Y * 255.0f + 0.5f) << 8)
+				| (int)(color.Z * 255.0f + 0.5f);
+			var corners = new float[] {
+				cornerRadius.X, cornerRadius.X, cornerRadius.Y, cornerRadius.Y,
+				cornerRadius.Z, cornerRadius.Z, cornerRadius.W, cornerRadius.W };
+			return SetInnerShadowImpl(argb, offset.X, offset.Y, radius / 2.0f, corners, circle);
+		}
+
+		[Foreign(Language.Java)]
+		bool SetInnerShadowImpl(int color, float dx, float dy, float sigma, float[] corners, bool circle)
+		@{
+			return com.fuse.android.views.ViewGroup.setInnerShadow((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, color, dx, dy, sigma, corners.copyArray(), circle);
+		@}
+
+		[Foreign(Language.Java)]
+		void ClearInnerShadow()
+		@{
+			com.fuse.android.views.ViewGroup.clearInnerShadow((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()});
+		@}
 
 		public Func<object, ViewHandle> ResolveView;
 

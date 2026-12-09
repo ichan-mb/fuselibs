@@ -54,8 +54,11 @@ namespace Fuse.Controls
 		<Circle Width="150" Height="150" Color="#f00" StartAngleDegrees="135" LengthAngleDegrees="145" />
 		```
 	*/
-	public partial class Circle : EllipticalShape
+	public partial class Circle : EllipticalShape, Fuse.Controls.Native.INativeEffectShape
 	{
+		float4 Fuse.Controls.Native.INativeEffectShape.NativeCornerRadius { get { return float4(0); } }
+		bool Fuse.Controls.Native.INativeEffectShape.NativeIsEllipse { get { return true; } }
+
 		internal float Radius
 		{
 			get

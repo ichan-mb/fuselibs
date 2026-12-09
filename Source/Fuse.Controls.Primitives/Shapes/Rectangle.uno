@@ -36,7 +36,7 @@ namespace Fuse.Controls
 			</Grid>
 		```
 	*/
-	public partial class Rectangle : Shape
+	public partial class Rectangle : Shape, Fuse.Controls.Native.INativeEffectShape
 	{
 		float4 _cornerRadius;
 		/** The size of the rounded corner, in points.
@@ -55,6 +55,9 @@ namespace Fuse.Controls
 		/**
 			Limits the corner radius to half the size provided (usually the ActualSize).
 		*/
+		float4 Fuse.Controls.Native.INativeEffectShape.NativeCornerRadius { get { return CornerRadius; } }
+		bool Fuse.Controls.Native.INativeEffectShape.NativeIsEllipse { get { return false; } }
+
 		float4 GetConstrainedCornerRadius( float2 sz )
 		{
 			float4 useCornerRadius = CornerRadius;

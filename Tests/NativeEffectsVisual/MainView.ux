@@ -1,6 +1,6 @@
 <App Background="#F6F1EA">
 	<ClientPanel>
-		<Grid ColumnCount="2" RowCount="8" Margin="6">
+		<Grid ColumnCount="2" RowCount="9" Margin="6">
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow_spread --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa" Spread="0.5"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow_color --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="14" Distance="9" Angle="45" Color="#ff0000cc"/></Rectangle></Panel>
@@ -17,6 +17,8 @@
 			<Panel Height="100" Background="#F6F1EA"><!-- blur_desat --><Panel Width="110" Height="50" Alignment="Center"><Rectangle Color="#ee3333" Width="55" Height="50" Alignment="Left"/><Rectangle Color="#33ee33" Width="55" Height="50" Alignment="Right"/><Blur Radius="2"/><Desaturate Amount="0.6"/></Panel></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- coloradjust --><Rectangle Width="110" Height="50" Alignment="Center"><LinearGradient><GradientStop Offset="0" Color="#ff0000"/><GradientStop Offset="1" Color="#0000ff"/></LinearGradient><ColorAdjust Hue="120" Contrast="1.2" Brightness="0.05"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- coloradjust_invert_tint --><Rectangle Width="110" Height="50" Color="#ee3333" CornerRadius="10" Alignment="Center"><ColorAdjust Invert="1" Tint="#ffcc0066"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- innershadow --><Rectangle Width="110" Height="50" Color="#e9e4dc" CornerRadius="10" Alignment="Center"><InnerShadow Size="12" Distance="4" Angle="90" Color="#000000aa"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- innershadow_circle --><Circle Width="70" Height="70" Color="#3b82f6" Alignment="Center"><InnerShadow Size="14" Distance="5" Angle="45" Color="#ff0000cc"/></Circle></Panel>
 		</Grid>
 	</ClientPanel>
 </App>
