@@ -23,6 +23,7 @@
     "BasicEffect.uno:source",
     "Blur.uno:source",
     "ColorAdjust.uno:source",
+    "InnerShadow.uno:source",
     "Desaturate.uno:source",
     "Duotone.uno:source",
     "DropShadow.uno:source",

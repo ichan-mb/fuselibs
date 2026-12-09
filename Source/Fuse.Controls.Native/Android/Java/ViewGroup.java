@@ -26,6 +26,20 @@ public class ViewGroup extends android.widget.FrameLayout {
 	private java.util.ArrayList<ViewGroup> _backdropListeners;
 	private boolean _notifyingBackdrop;
 	private int _maskMode;
+	private boolean _hasInner;
+	private int _innerColor;
+	private float _innerDx;
+	private float _innerDy;
+	private float _innerSigma;
+	private float[] _innerCorners;
+	private boolean _innerCircle;
+	private android.graphics.Bitmap _innerBitmap;
+	private int _innerX;
+	private int _innerY;
+	private int _innerW;
+	private int _innerH;
+	private final android.graphics.Paint _innerPaint = new android.graphics.Paint();
+	private final android.graphics.Path _innerShape = new android.graphics.Path();
 
 	public ViewGroup(android.content.Context context)
 	{
@@ -389,7 +403,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 				setLayerType(LAYER_TYPE_HARDWARE, paint);
 			}
 		}
-		if (_hasShadow || _maskBitmap != null || _backdropView != null || _useDrawColor || _softBlurSigma > 0)
+		if (_hasShadow || _hasInner || _maskBitmap != null || _backdropView != null || _useDrawColor || _softBlurSigma > 0)
 			setWillNotDraw(false);
 	}
 
@@ -460,6 +474,96 @@ public class ViewGroup extends android.widget.FrameLayout {
 	private final android.graphics.Rect _maskDst = new android.graphics.Rect();
 	private final int[] _extractOffset = new int[2];
 
+	public static boolean setInnerShadow(android.view.View view, int color, float dx, float dy, float sigma, float[] corners, boolean circle) {
+		if (!(view instanceof ViewGroup))
+			return false;
+		ViewGroup group = (ViewGroup)view;
+		float density = view.getResources().getDisplayMetrics().density;
+		group._hasInner = true;
+		group._innerColor = color;
+		group._innerDx = dx * density;
+		group._innerDy = dy * density;
+		group._innerSigma = sigma * density;
+		group._innerCorners = new float[8];
+		for (int i = 0; i < 8; i++)
+			group._innerCorners[i] = corners[i] * density;
+		group._innerCircle = circle;
+		group.dropInnerCache();
+		group.setWillNotDraw(false);
+		group.invalidate();
+		return true;
+	}
+
+	public static void clearInnerShadow(android.view.View view) {
+		if (!(view instanceof ViewGroup))
+			return;
+		ViewGroup group = (ViewGroup)view;
+		if (!group._hasInner)
+			return;
+		group._hasInner = false;
+		group.dropInnerCache();
+		group.invalidate();
+	}
+
+	private void dropInnerCache() {
+		if (_innerBitmap != null) {
+			_innerBitmap.recycle();
+			_innerBitmap = null;
+		}
+	}
+
+	private void buildInnerShape(int w, int h) {
+		_innerShape.rewind();
+		android.graphics.RectF rect = new android.graphics.RectF(0, 0, w, h);
+		if (_innerCircle) {
+			_innerShape.addOval(rect, android.graphics.Path.Direction.CW);
+		} else {
+			float limit = Math.min(w, h) / 2f;
+			float[] c = new float[8];
+			for (int i = 0; i < 8; i++)
+				c[i] = Math.min(_innerCorners[i], limit);
+			_innerShape.addRoundRect(rect, c, android.graphics.Path.Direction.CW);
+		}
+	}
+
+	private void ensureInner(int w, int h) {
+		if (_innerBitmap != null && _innerW == w && _innerH == h)
+			return;
+		dropInnerCache();
+		float radius = blurRadius(_innerSigma);
+		int pad = (int)Math.ceil(radius * 2) + (int)Math.ceil(Math.max(Math.abs(_innerDx), Math.abs(_innerDy))) + 3;
+		buildInnerShape(w, h);
+		android.graphics.Bitmap outside = android.graphics.Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, android.graphics.Bitmap.Config.ALPHA_8);
+		android.graphics.Canvas canvas = new android.graphics.Canvas(outside);
+		canvas.translate(pad, pad);
+		android.graphics.Path ring = new android.graphics.Path();
+		ring.setFillType(android.graphics.Path.FillType.EVEN_ODD);
+		ring.addRect(-pad, -pad, w + pad, h + pad, android.graphics.Path.Direction.CW);
+		ring.addPath(_innerShape);
+		android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		fill.setColor(0xff000000);
+		canvas.drawPath(ring, fill);
+		android.graphics.Paint blur = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		if (radius > 0)
+			blur.setMaskFilter(new android.graphics.BlurMaskFilter(radius, android.graphics.BlurMaskFilter.Blur.NORMAL));
+		int[] offset = new int[2];
+		_innerBitmap = outside.extractAlpha(blur, offset);
+		outside.recycle();
+		_innerX = offset[0] - pad;
+		_innerY = offset[1] - pad;
+		_innerW = w;
+		_innerH = h;
+	}
+
+	private void drawInnerShadow(android.graphics.Canvas canvas, int w, int h) {
+		ensureInner(w, h);
+		_innerPaint.setColor(_innerColor);
+		canvas.save();
+		canvas.clipPath(_innerShape);
+		canvas.drawBitmap(_innerBitmap, _innerX + _innerDx, _innerY + _innerDy, _innerPaint);
+		canvas.restore();
+	}
+
 	private void dropShadowCache() {
 		if (_shadowAlpha != null) {
 			_shadowAlpha.recycle();
@@ -481,6 +585,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 			_regionBitmap.recycle();
 			_regionBitmap = null;
 		}
+		dropInnerCache();
 		if (_softBitmap != null) {
 			_softBitmap.recycle();
 			_softBitmap = null;
@@ -502,6 +607,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 	protected void onSizeChanged(int w, int h, int oldw, int oldh) {
 		super.onSizeChanged(w, h, oldw, oldh);
 		_silhouetteDirty = true;
+		dropInnerCache();
 	}
 
 	@Override
@@ -625,6 +731,14 @@ public class ViewGroup extends android.widget.FrameLayout {
 
 	@Override
 	public void draw(android.graphics.Canvas canvas) {
+		drawEffects(canvas);
+		int w = getWidth();
+		int h = getHeight();
+		if (_hasInner && w > 0 && h > 0)
+			drawInnerShadow(canvas, w, h);
+	}
+
+	private void drawEffects(android.graphics.Canvas canvas) {
 		int w = getWidth();
 		int h = getHeight();
 		if (_backdropView != null && w > 0 && h > 0)
