@@ -37,7 +37,35 @@ namespace Fuse.Controls.Android
 
 			_host = host;
 			_cameraFuture = new InitialLoadClosure(CameraFacing.Back);
-			_cameraFuture.Then(OnCameraLoaded, OnCameraRejected);
+			var observer = new LoadObserver(this);
+			_cameraFuture.Then(observer.Loaded, observer.Rejected);
+		}
+
+		class LoadObserver
+		{
+			[WeakReference]
+			CameraView _view;
+
+			public LoadObserver(CameraView view)
+			{
+				_view = view;
+			}
+
+			public void Loaded(Camera camera)
+			{
+				var view = _view;
+				if (view == null)
+					camera.Dispose();
+				else
+					view.OnCameraLoaded(camera);
+			}
+
+			public void Rejected(Exception e)
+			{
+				var view = _view;
+				if (view != null)
+					view.OnCameraRejected(e);
+			}
 		}
 
 		bool _inForeground = true;
@@ -71,7 +99,40 @@ namespace Fuse.Controls.Android
 			{
 				_facing = facing;
 
-				Permissions.Request(Permissions.Android.CAMERA).Then(OnCameraPermissionGranted, Reject);
+				var observer = new PermissionObserver(this);
+				Permissions.Request(Permissions.Android.CAMERA).Then(observer.Granted, observer.Rejected);
+			}
+
+			class PermissionObserver
+			{
+				[WeakReference]
+				InitialLoadClosure _load;
+
+				public PermissionObserver(InitialLoadClosure load)
+				{
+					_load = load;
+				}
+
+				public void Granted(PlatformPermission permission)
+				{
+					var load = _load;
+					if (load != null)
+						load.OnCameraPermissionGranted(permission);
+				}
+
+				public void Rejected(Exception e)
+				{
+					var load = _load;
+					if (load != null)
+						load.Reject(e);
+				}
+			}
+
+			bool _cancelled;
+
+			public override void Cancel(bool shutdownGracefully = false)
+			{
+				_cancelled = true;
 			}
 
 			void OnStoragePermissionGranted(PlatformPermission permission) { }
@@ -80,6 +141,12 @@ namespace Fuse.Controls.Android
 
 			void OnCameraPermissionGranted(PlatformPermission permission)
 			{
+				if (_cancelled)
+				{
+					Reject(new Exception("Camera view was disposed"));
+					return;
+				}
+
 				// Storage access is only needed to copy captures to the public gallery
 				// on older Android versions. Do not let a denied storage permission
 				// prevent the camera itself from loading.
@@ -102,11 +169,13 @@ namespace Fuse.Controls.Android
 				if (_camera != null)
 					CleanupCamera();
 
-				_cameraFuture.Cancel();
+				if (_cameraFuture != null)
+					_cameraFuture.Cancel();
 				_lastCameraFacing = facing;
 				_lastLensId = null;
 				_cameraFuture = CameraLoader.Load(facing);
-				_cameraFuture.Then(OnCameraLoaded, OnCameraRejected);
+				var observer = new LoadObserver(this);
+				_cameraFuture.Then(observer.Loaded, observer.Rejected);
 			}
 			catch (Exception e)
 			{
@@ -123,10 +192,12 @@ namespace Fuse.Controls.Android
 				if (_camera != null)
 					CleanupCamera();
 
-				_cameraFuture.Cancel();
+				if (_cameraFuture != null)
+					_cameraFuture.Cancel();
 				_lastLensId = lensId;
 				_cameraFuture = CameraLoader.LoadLens(lensId);
-				_cameraFuture.Then(OnCameraLoaded, OnCameraRejected);
+				var observer = new LoadObserver(this);
+				_cameraFuture.Then(observer.Loaded, observer.Rejected);
 			}
 			catch (Exception e)
 			{
@@ -229,6 +300,7 @@ namespace Fuse.Controls.Android
 
 		class StartRecordingWithPermissionClosure : CameraPromise<RecordingSession>
 		{
+			[WeakReference]
 			CameraView _cameraView;
 
 			public StartRecordingWithPermissionClosure(CameraView cameraView)
@@ -239,8 +311,14 @@ namespace Fuse.Controls.Android
 
 			void OnPermissionGranted(PlatformPermission permission)
 			{
-				_cameraView._recordAudioPermissionGranted = true;
-				_cameraView.StartRecordingNow().Then(Resolve, Reject);
+				var cameraView = _cameraView;
+				if (cameraView == null)
+				{
+					Reject(new Exception("Camera view was disposed"));
+					return;
+				}
+				cameraView._recordAudioPermissionGranted = true;
+				cameraView.StartRecordingNow().Then(Resolve, Reject);
 			}
 
 			void OnPermissionRejected(Exception e)
@@ -263,6 +341,7 @@ namespace Fuse.Controls.Android
 
 		class SetCaptureModeWithPermissionClosure : CameraPromise<CaptureMode>
 		{
+			[WeakReference]
 			CameraView _cameraView;
 			CaptureMode _mode;
 
@@ -275,14 +354,21 @@ namespace Fuse.Controls.Android
 
 			void OnPermissionGranted(PlatformPermission permission)
 			{
-				if (_cameraView._captureState != CaptureState.Idle)
+				var cameraView = _cameraView;
+				if (cameraView == null)
+				{
+					Reject(new Exception("Camera view was disposed"));
+					return;
+				}
+
+				if (cameraView._captureState != CaptureState.Idle)
 				{
 					Reject(new Exception("Cannot set CaptureMode while capturing photo or video"));
 					return;
 				}
 
-				_cameraView._recordAudioPermissionGranted = true;
-				_cameraView._captureMode = _mode;
+				cameraView._recordAudioPermissionGranted = true;
+				cameraView._captureMode = _mode;
 				Resolve(_mode);
 			}
 
@@ -579,7 +665,7 @@ namespace Fuse.Controls.Android
 			if (_captureState != CaptureState.Idle)
 				return Reject<string>("Cannot set CameraLens while capturing photo or video");
 
-			if (_cameraFuture.State != FutureState.Resolved)
+			if (_cameraFuture == null || _cameraFuture.State != FutureState.Resolved)
 				return Reject<string>("Camera busy or misconfigured");
 
 			if (_camera != null && _camera.LensId == lensId)
@@ -616,7 +702,7 @@ namespace Fuse.Controls.Android
 			if (_captureState != CaptureState.Idle)
 				return Reject<CameraFacing>("Cannot set CameraFacing while capturing photo or video");
 
-			if (_cameraFuture.State != FutureState.Resolved)
+			if (_cameraFuture == null || _cameraFuture.State != FutureState.Resolved)
 				return Reject<CameraFacing>("Camera busy or misconfigured");
 
 			if (_camera != null && _camera.Facing == facing)
@@ -655,15 +741,29 @@ namespace Fuse.Controls.Android
 
 		class GetCameraInfoClosure : Promise<CameraInfo>
 		{
+			[WeakReference]
 			CameraView _cameraView;
 
 			public GetCameraInfoClosure(CameraView cameraView)
 			{
 				_cameraView = cameraView;
-				_cameraView._cameraFuture.Then(OnResolve, OnReject);
+				if (cameraView._cameraFuture == null)
+					Reject(new Exception("Failed to get camera info: camera view was disposed"));
+				else
+					cameraView._cameraFuture.Then(OnResolve, OnReject);
 			}
 
-			void OnResolve(Camera camera) { Resolve(new CameraInfo(camera.FlashMode, camera.Facing, _cameraView._captureMode, camera.PictureSizes, camera.SupportedFlashModes, camera.GetZoomNow(), camera.IsTorchOnNow(), camera.GetExposureCompensationNow(), camera.LensId, camera.GetWhiteBalanceNow(), camera.GetFocusModeNow(), camera.GetMirrorModeNow())); }
+			void OnResolve(Camera camera)
+			{
+				var cameraView = _cameraView;
+				if (cameraView == null)
+				{
+					Reject(new Exception("Failed to get camera info: camera view was disposed"));
+					return;
+				}
+				Resolve(new CameraInfo(camera.FlashMode, camera.Facing, cameraView._captureMode, camera.PictureSizes, camera.SupportedFlashModes, camera.GetZoomNow(), camera.IsTorchOnNow(), camera.GetExposureCompensationNow(), camera.LensId, camera.GetWhiteBalanceNow(), camera.GetFocusModeNow(), camera.GetMirrorModeNow()));
+			}
+
 			void OnReject(Exception e) { Reject(new Exception("Failed to get camera info: " + e.Message, e)); }
 		}
 
@@ -694,6 +794,9 @@ namespace Fuse.Controls.Android
 		{
 			Fuse.Platform.Lifecycle.EnteringForeground -= OnEnteringForeground;
 			Fuse.Platform.Lifecycle.EnteringBackground -= OnEnteringBackground;
+			if (_cameraFuture != null)
+				_cameraFuture.Cancel();
+			_cameraFuture = null;
 			CleanupCamera();
 			base.Dispose();
 			_host = null;
