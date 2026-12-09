@@ -136,6 +136,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 	private void applyMask(android.graphics.Bitmap bitmap, int mode) {
 		_maskBitmap = bitmap;
 		_maskMode = mode;
+		_silhouetteDirty = true;
 		updateColorMode();
 		invalidate();
 	}
@@ -210,6 +211,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 
 	@Override
 	public void invalidate() {
+		_silhouetteDirty = true;
 		super.invalidate();
 		notifyBackdropListeners();
 	}
@@ -245,14 +247,29 @@ public class ViewGroup extends android.widget.FrameLayout {
 		}
 	}
 
-	private static void gaussianBlur(android.graphics.Bitmap bitmap, float sigma) {
+	private int[] _blurA;
+	private int[] _blurB;
+	private android.graphics.Bitmap _regionBitmap;
+	private android.graphics.Canvas _regionCanvas;
+	private final android.graphics.Paint _regionPaint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+	private final android.graphics.Rect _regionDst = new android.graphics.Rect();
+	private final android.graphics.RectF _regionRect = new android.graphics.RectF();
+	private final android.graphics.Path _regionClip = new android.graphics.Path();
+	private final int[] _here = new int[2];
+	private final int[] _there = new int[2];
+
+	private void gaussianBlur(android.graphics.Bitmap bitmap, float sigma) {
 		int w = bitmap.getWidth();
 		int h = bitmap.getHeight();
 		int boxes = 3;
 		int size = (int)Math.floor(Math.sqrt(12.0 * sigma * sigma / boxes + 1.0));
 		int r = Math.max(1, (size - 1) / 2);
-		int[] a = new int[w * h];
-		int[] b = new int[w * h];
+		if (_blurA == null || _blurA.length != w * h) {
+			_blurA = new int[w * h];
+			_blurB = new int[w * h];
+		}
+		int[] a = _blurA;
+		int[] b = _blurB;
 		bitmap.getPixels(a, 0, w, 0, 0, w, h);
 		for (int i = 0; i < boxes; i++) {
 			boxBlurPass(a, b, w, h, r, true);
@@ -269,29 +286,35 @@ public class ViewGroup extends android.widget.FrameLayout {
 		float scale = _backdropSigma >= 8f ? 0.25f : 0.5f;
 		int sw = Math.max(1, Math.round(w * scale));
 		int sh = Math.max(1, Math.round(h * scale));
-		android.graphics.Bitmap region = android.graphics.Bitmap.createBitmap(sw, sh, android.graphics.Bitmap.Config.ARGB_8888);
-		android.graphics.Canvas regionCanvas = new android.graphics.Canvas(region);
-		regionCanvas.scale(sw / (float)w, sh / (float)h);
-		int[] here = new int[2];
-		int[] there = new int[2];
-		getLocationInWindow(here);
-		background.getLocationInWindow(there);
-		regionCanvas.translate(there[0] - here[0], there[1] - here[1]);
-		background.draw(regionCanvas);
-		gaussianBlur(region, Math.max(0.5f, _backdropSigma * scale));
+		if (_regionBitmap == null || _regionBitmap.getWidth() != sw || _regionBitmap.getHeight() != sh) {
+			if (_regionBitmap != null)
+				_regionBitmap.recycle();
+			_regionBitmap = android.graphics.Bitmap.createBitmap(sw, sh, android.graphics.Bitmap.Config.ARGB_8888);
+			_regionCanvas = new android.graphics.Canvas(_regionBitmap);
+		} else {
+			_regionBitmap.eraseColor(0);
+		}
+		_regionCanvas.save();
+		_regionCanvas.scale(sw / (float)w, sh / (float)h);
+		getLocationInWindow(_here);
+		background.getLocationInWindow(_there);
+		_regionCanvas.translate(_there[0] - _here[0], _there[1] - _here[1]);
+		background.draw(_regionCanvas);
+		_regionCanvas.restore();
+		gaussianBlur(_regionBitmap, Math.max(0.5f, _backdropSigma * scale));
 
-		android.graphics.Path clip = new android.graphics.Path();
+		_regionClip.rewind();
+		_regionRect.set(0, 0, w, h);
 		if (_backdropCircle)
-			clip.addOval(new android.graphics.RectF(0, 0, w, h), android.graphics.Path.Direction.CW);
+			_regionClip.addOval(_regionRect, android.graphics.Path.Direction.CW);
 		else
-			clip.addRoundRect(new android.graphics.RectF(0, 0, w, h), _backdropCorners, android.graphics.Path.Direction.CW);
+			_regionClip.addRoundRect(_regionRect, _backdropCorners, android.graphics.Path.Direction.CW);
 
+		_regionDst.set(0, 0, w, h);
 		canvas.save();
-		canvas.clipPath(clip);
-		android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
-		canvas.drawBitmap(region, null, new android.graphics.Rect(0, 0, w, h), paint);
+		canvas.clipPath(_regionClip);
+		canvas.drawBitmap(_regionBitmap, null, _regionDst, _regionPaint);
 		canvas.restore();
-		region.recycle();
 	}
 
 	public static void setColorMatrix(android.view.View view, float[] matrix) {
@@ -364,6 +387,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 		_shadowDy = dy;
 		_shadowSigma = sigma;
 		_shadowPaint = null;
+		dropShadowCache();
 		updateClipping();
 		updateColorMode();
 		invalidate();
@@ -374,6 +398,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 			return;
 		_hasShadow = false;
 		_shadowPaint = null;
+		dropShadowCache();
 		updateColorMode();
 		invalidate();
 	}
@@ -391,6 +416,149 @@ public class ViewGroup extends android.widget.FrameLayout {
 			updateClipping();
 	}
 
+	private android.graphics.Bitmap _contentBitmap;
+	private android.graphics.Canvas _contentCanvas;
+	private android.graphics.Bitmap _shadowAlpha;
+	private int _shadowAlphaX;
+	private int _shadowAlphaY;
+	private final android.graphics.Paint _maskPaint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+	private final android.graphics.Paint _shadowDrawPaint = new android.graphics.Paint();
+	private final android.graphics.Paint _contentPaint = new android.graphics.Paint();
+	private final android.graphics.Rect _maskDst = new android.graphics.Rect();
+	private final int[] _extractOffset = new int[2];
+
+	private void dropShadowCache() {
+		if (_shadowAlpha != null) {
+			_shadowAlpha.recycle();
+			_shadowAlpha = null;
+		}
+	}
+
+	private void releaseDrawCaches() {
+		if (_contentBitmap != null) {
+			_contentBitmap.recycle();
+			_contentBitmap = null;
+			_contentCanvas = null;
+		}
+		if (_shadowAlpha != null) {
+			_shadowAlpha.recycle();
+			_shadowAlpha = null;
+		}
+		if (_regionBitmap != null) {
+			_regionBitmap.recycle();
+			_regionBitmap = null;
+		}
+		_blurA = null;
+		_blurB = null;
+	}
+
+	@Override
+	protected void onDetachedFromWindow() {
+		super.onDetachedFromWindow();
+		releaseDrawCaches();
+	}
+
+	private boolean _silhouetteDirty = true;
+
+	@Override
+	protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+		super.onSizeChanged(w, h, oldw, oldh);
+		_silhouetteDirty = true;
+	}
+
+	@Override
+	protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+		super.onLayout(changed, left, top, right, bottom);
+		if (changed)
+			_silhouetteDirty = true;
+	}
+
+	@Override
+	public void onViewAdded(android.view.View child) {
+		super.onViewAdded(child);
+		_silhouetteDirty = true;
+	}
+
+	@Override
+	public void onViewRemoved(android.view.View child) {
+		super.onViewRemoved(child);
+		_silhouetteDirty = true;
+	}
+
+	private void renderContent(int w, int h, int pad, boolean applyMask) {
+		int bw = w + 2 * pad;
+		int bh = h + 2 * pad;
+		if (_contentBitmap == null || _contentBitmap.getWidth() != bw || _contentBitmap.getHeight() != bh) {
+			if (_contentBitmap != null)
+				_contentBitmap.recycle();
+			_contentBitmap = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888);
+			_contentCanvas = new android.graphics.Canvas(_contentBitmap);
+		} else {
+			_contentBitmap.eraseColor(0);
+		}
+
+		_contentCanvas.save();
+		_contentCanvas.translate(pad, pad);
+		super.draw(_contentCanvas);
+		_contentCanvas.restore();
+
+		if (applyMask && _maskBitmap != null) {
+			_maskDst.set(pad, pad, pad + w, pad + h);
+			_maskPaint.setColorFilter(null);
+			if (_maskMode == 2) {
+				_maskPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY));
+			} else {
+				_maskPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+				if (_maskMode == 1) {
+					_maskPaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new float[] {
+						0, 0, 0, 0, 0,
+						0, 0, 0, 0, 0,
+						0, 0, 0, 0, 0,
+						1, 0, 0, 0, 0 }));
+				}
+			}
+			_contentCanvas.drawBitmap(_maskBitmap, null, _maskDst, _maskPaint);
+		}
+	}
+
+	private void ensureShadow(int w, int h, int pad, float radius) {
+		if (_shadowAlpha != null && !_silhouetteDirty)
+			return;
+
+		renderContent(w, h, pad, true);
+		if (_shadowAlpha != null)
+			_shadowAlpha.recycle();
+		if (_shadowPaint == null) {
+			_shadowPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+			if (radius > 0)
+				_shadowPaint.setMaskFilter(new android.graphics.BlurMaskFilter(radius, android.graphics.BlurMaskFilter.Blur.NORMAL));
+		}
+		android.graphics.Bitmap alpha = _contentBitmap.extractAlpha(_shadowPaint, _extractOffset);
+		_shadowAlphaX = _extractOffset[0];
+		_shadowAlphaY = _extractOffset[1];
+		if (_shadowSpread > 1.001f) {
+			android.graphics.Bitmap scaled = android.graphics.Bitmap.createBitmap(alpha.getWidth(), alpha.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+			android.graphics.Paint scalePaint = new android.graphics.Paint();
+			scalePaint.setColor(_shadowColor | 0xff000000);
+			scalePaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new float[] {
+				1, 0, 0, 0, 0,
+				0, 1, 0, 0, 0,
+				0, 0, 1, 0, 0,
+				0, 0, 0, _shadowSpread, 0 }));
+			new android.graphics.Canvas(scaled).drawBitmap(alpha, 0, 0, scalePaint);
+			alpha.recycle();
+			_shadowAlpha = scaled;
+		} else {
+			_shadowAlpha = alpha;
+		}
+		_silhouetteDirty = false;
+		if (_contentBitmap != null && _maskBitmap == null && !_useDrawColor) {
+			_contentBitmap.recycle();
+			_contentBitmap = null;
+			_contentCanvas = null;
+		}
+	}
+
 	@Override
 	public void draw(android.graphics.Canvas canvas) {
 		int w = getWidth();
@@ -404,69 +572,31 @@ public class ViewGroup extends android.widget.FrameLayout {
 
 		float radius = _hasShadow ? blurRadius(_shadowSigma) : 0f;
 		int pad = _hasShadow ? (int)Math.ceil(radius * 2) + 1 : 0;
-		android.graphics.Bitmap content = android.graphics.Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, android.graphics.Bitmap.Config.ARGB_8888);
-		android.graphics.Canvas contentCanvas = new android.graphics.Canvas(content);
-		contentCanvas.translate(pad, pad);
-		super.draw(contentCanvas);
-
-		if (_maskBitmap != null) {
-			android.graphics.Paint maskPaint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
-			android.graphics.Rect dst = new android.graphics.Rect(0, 0, w, h);
-			if (_maskMode == 2) {
-				maskPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY));
-			} else {
-				maskPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
-				if (_maskMode == 1) {
-					maskPaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new float[] {
-						0, 0, 0, 0, 0,
-						0, 0, 0, 0, 0,
-						0, 0, 0, 0, 0,
-						1, 0, 0, 0, 0 }));
-				}
-			}
-			contentCanvas.drawBitmap(_maskBitmap, null, dst, maskPaint);
-		}
 
 		if (_hasShadow) {
-			if (_shadowPaint == null) {
-				_shadowPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-				if (radius > 0)
-					_shadowPaint.setMaskFilter(new android.graphics.BlurMaskFilter(radius, android.graphics.BlurMaskFilter.Blur.NORMAL));
-			}
-
-			int[] offset = new int[2];
-			android.graphics.Bitmap alpha = content.extractAlpha(_shadowPaint, offset);
-			float shadowX = offset[0] - pad + _shadowDx;
-			float shadowY = offset[1] - pad + _shadowDy;
+			ensureShadow(w, h, pad, radius);
+			float shadowX = _shadowAlphaX - pad + _shadowDx;
+			float shadowY = _shadowAlphaY - pad + _shadowDy;
 			if (_shadowSpread > 1.001f) {
-				android.graphics.Bitmap scaled = android.graphics.Bitmap.createBitmap(alpha.getWidth(), alpha.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
-				android.graphics.Paint scalePaint = new android.graphics.Paint();
-				scalePaint.setColor(_shadowColor | 0xff000000);
-				scalePaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new float[] {
-					1, 0, 0, 0, 0,
-					0, 1, 0, 0, 0,
-					0, 0, 1, 0, 0,
-					0, 0, 0, _shadowSpread, 0 }));
-				new android.graphics.Canvas(scaled).drawBitmap(alpha, 0, 0, scalePaint);
-				android.graphics.Paint alphaPaint = new android.graphics.Paint();
-				alphaPaint.setAlpha(android.graphics.Color.alpha(_shadowColor));
-				canvas.drawBitmap(scaled, shadowX, shadowY, alphaPaint);
-				scaled.recycle();
+				_shadowDrawPaint.setColor(0xff000000);
+				_shadowDrawPaint.setAlpha(android.graphics.Color.alpha(_shadowColor));
 			} else {
-				android.graphics.Paint colorPaint = new android.graphics.Paint();
-				colorPaint.setColor(_shadowColor);
-				canvas.drawBitmap(alpha, shadowX, shadowY, colorPaint);
+				_shadowDrawPaint.setColor(_shadowColor);
 			}
-			alpha.recycle();
+			canvas.drawBitmap(_shadowAlpha, shadowX, shadowY, _shadowDrawPaint);
 		}
 
-		android.graphics.Paint contentPaint = null;
-		if (_useDrawColor && _colorFilter != null) {
-			contentPaint = new android.graphics.Paint();
-			contentPaint.setColorFilter(_colorFilter);
+		if (_maskBitmap == null && !_useDrawColor) {
+			super.draw(canvas);
+			return;
 		}
-		canvas.drawBitmap(content, -pad, -pad, contentPaint);
-		content.recycle();
+
+		renderContent(w, h, pad, true);
+		if (_useDrawColor && _colorFilter != null)
+			_contentPaint.setColorFilter(_colorFilter);
+		else
+			_contentPaint.setColorFilter(null);
+		canvas.drawBitmap(_contentBitmap, -pad, -pad, _contentPaint);
 	}
 
 }
