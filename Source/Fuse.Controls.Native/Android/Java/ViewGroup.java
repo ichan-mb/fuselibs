@@ -14,6 +14,10 @@ public class ViewGroup extends android.widget.FrameLayout {
 	private android.graphics.ColorMatrixColorFilter _colorFilter;
 	private boolean _useDrawColor;
 	private boolean _hasRenderEffect;
+	private float _softBlurSigma;
+	private android.graphics.Bitmap _softBitmap;
+	private android.graphics.Canvas _softCanvas;
+	private static final boolean FORCE_SOFT_BLUR = false;
 	private float _shadowSpread = 1f;
 	private android.view.View _backdropView;
 	private float _backdropSigma;
@@ -87,7 +91,11 @@ public class ViewGroup extends android.widget.FrameLayout {
 	public static int setRenderEffects(android.view.View view, float blurSigma, float[] halftone) {
 		int applied = 0;
 		android.graphics.RenderEffect effect = null;
-		if (android.os.Build.VERSION.SDK_INT >= 31 && blurSigma > 0) {
+		float softSigma = 0f;
+		if (blurSigma > 0 && (android.os.Build.VERSION.SDK_INT < 31 || FORCE_SOFT_BLUR) && view instanceof ViewGroup) {
+			softSigma = blurSigma * view.getResources().getDisplayMetrics().density;
+			applied |= 1;
+		} else if (android.os.Build.VERSION.SDK_INT >= 31 && blurSigma > 0) {
 			float px = blurSigma * view.getResources().getDisplayMetrics().density;
 			effect = android.graphics.RenderEffect.createBlurEffect(px, px, android.graphics.Shader.TileMode.DECAL);
 			applied |= 1;
@@ -106,11 +114,19 @@ public class ViewGroup extends android.widget.FrameLayout {
 			applied |= 2;
 		}
 		if (view instanceof ViewGroup) {
-			((ViewGroup)view)._hasRenderEffect = effect != null;
-			((ViewGroup)view).updateColorMode();
+			ViewGroup group = (ViewGroup)view;
+			group._hasRenderEffect = effect != null;
+			group._softBlurSigma = softSigma;
+			group.updateColorMode();
+			group.invalidate();
+		}
+		if (softSigma > 0) {
+			android.view.ViewParent softParent = view.getParent();
+			if (softParent instanceof android.view.ViewGroup)
+				((android.view.ViewGroup)softParent).setClipChildren(false);
 		}
 		if (effect == null)
-			return 0;
+			return applied;
 		view.setRenderEffect(effect);
 		android.view.ViewParent parent = view.getParent();
 		if (parent instanceof android.view.ViewGroup)
@@ -271,9 +287,21 @@ public class ViewGroup extends android.widget.FrameLayout {
 		int[] a = _blurA;
 		int[] b = _blurB;
 		bitmap.getPixels(a, 0, w, 0, 0, w, h);
+		for (int i = 0; i < a.length; i++) {
+			int p = a[i];
+			int alpha = p >>> 24;
+			if (alpha != 255)
+				a[i] = (alpha << 24) | ((((p >> 16) & 0xff) * alpha / 255) << 16) | ((((p >> 8) & 0xff) * alpha / 255) << 8) | ((p & 0xff) * alpha / 255);
+		}
 		for (int i = 0; i < boxes; i++) {
 			boxBlurPass(a, b, w, h, r, true);
 			boxBlurPass(b, a, w, h, r, false);
+		}
+		for (int i = 0; i < a.length; i++) {
+			int p = a[i];
+			int alpha = p >>> 24;
+			if (alpha != 255 && alpha != 0)
+				a[i] = (alpha << 24) | (Math.min(255, ((p >> 16) & 0xff) * 255 / alpha) << 16) | (Math.min(255, ((p >> 8) & 0xff) * 255 / alpha) << 8) | Math.min(255, (p & 0xff) * 255 / alpha);
 		}
 		bitmap.setPixels(a, 0, w, 0, 0, w, h);
 	}
@@ -350,7 +378,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 			_useDrawColor = false;
 			setLayerType(LAYER_TYPE_NONE, null);
 		} else {
-			boolean overflowing = _hasShadow || _maskBitmap != null || _backdropView != null || _hasRenderEffect;
+			boolean overflowing = _hasShadow || _maskBitmap != null || _backdropView != null || _hasRenderEffect || _softBlurSigma > 0;
 			if (overflowing) {
 				_useDrawColor = true;
 				setLayerType(LAYER_TYPE_NONE, null);
@@ -361,14 +389,17 @@ public class ViewGroup extends android.widget.FrameLayout {
 				setLayerType(LAYER_TYPE_HARDWARE, paint);
 			}
 		}
-		if (_hasShadow || _maskBitmap != null || _backdropView != null || _useDrawColor)
+		if (_hasShadow || _maskBitmap != null || _backdropView != null || _useDrawColor || _softBlurSigma > 0)
 			setWillNotDraw(false);
 	}
 
 	public static void clearBlur(android.view.View view) {
 		if (view instanceof ViewGroup) {
-			((ViewGroup)view)._hasRenderEffect = false;
-			((ViewGroup)view).updateColorMode();
+			ViewGroup group = (ViewGroup)view;
+			group._hasRenderEffect = false;
+			group._softBlurSigma = 0;
+			group.updateColorMode();
+			group.invalidate();
 		}
 		if (android.os.Build.VERSION.SDK_INT >= 31)
 			view.setRenderEffect(null);
@@ -449,6 +480,11 @@ public class ViewGroup extends android.widget.FrameLayout {
 		if (_regionBitmap != null) {
 			_regionBitmap.recycle();
 			_regionBitmap = null;
+		}
+		if (_softBitmap != null) {
+			_softBitmap.recycle();
+			_softBitmap = null;
+			_softCanvas = null;
 		}
 		_blurA = null;
 		_blurB = null;
@@ -561,19 +597,47 @@ public class ViewGroup extends android.widget.FrameLayout {
 		}
 	}
 
+	private void drawSoftBlurred(android.graphics.Canvas canvas, int pad) {
+		int bw = _contentBitmap.getWidth();
+		int bh = _contentBitmap.getHeight();
+		float scale = _softBlurSigma >= 8f ? 0.25f : 0.5f;
+		int sw = Math.max(1, Math.round(bw * scale));
+		int sh = Math.max(1, Math.round(bh * scale));
+		if (_softBitmap == null || _softBitmap.getWidth() != sw || _softBitmap.getHeight() != sh) {
+			if (_softBitmap != null)
+				_softBitmap.recycle();
+			_softBitmap = android.graphics.Bitmap.createBitmap(sw, sh, android.graphics.Bitmap.Config.ARGB_8888);
+			_softCanvas = new android.graphics.Canvas(_softBitmap);
+		} else {
+			_softBitmap.eraseColor(0);
+		}
+		_softCanvas.save();
+		_softCanvas.scale(sw / (float)bw, sh / (float)bh);
+		_softCanvas.drawBitmap(_contentBitmap, 0, 0, _regionPaint);
+		_softCanvas.restore();
+		gaussianBlur(_softBitmap, Math.max(0.5f, _softBlurSigma * scale));
+		_regionDst.set(0, 0, bw, bh);
+		canvas.save();
+		canvas.translate(-pad, -pad);
+		canvas.drawBitmap(_softBitmap, null, _regionDst, _contentPaint);
+		canvas.restore();
+	}
+
 	@Override
 	public void draw(android.graphics.Canvas canvas) {
 		int w = getWidth();
 		int h = getHeight();
 		if (_backdropView != null && w > 0 && h > 0)
 			drawBackdrop(canvas, w, h);
-		if ((!_hasShadow && _maskBitmap == null && !_useDrawColor) || w <= 0 || h <= 0) {
+		if ((!_hasShadow && _maskBitmap == null && !_useDrawColor && _softBlurSigma <= 0) || w <= 0 || h <= 0) {
 			super.draw(canvas);
 			return;
 		}
 
 		float radius = _hasShadow ? blurRadius(_shadowSigma) : 0f;
 		int pad = _hasShadow ? (int)Math.ceil(radius * 2) + 1 : 0;
+		if (_softBlurSigma > 0)
+			pad = Math.max(pad, (int)Math.ceil(_softBlurSigma * 3) + 1);
 
 		if (_hasShadow) {
 			ensureShadow(w, h, pad, radius);
@@ -588,7 +652,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 			canvas.drawBitmap(_shadowAlpha, shadowX, shadowY, _shadowDrawPaint);
 		}
 
-		if (_maskBitmap == null && !_useDrawColor) {
+		if (_maskBitmap == null && !_useDrawColor && _softBlurSigma <= 0) {
 			super.draw(canvas);
 			return;
 		}
@@ -598,7 +662,10 @@ public class ViewGroup extends android.widget.FrameLayout {
 			_contentPaint.setColorFilter(_colorFilter);
 		else
 			_contentPaint.setColorFilter(null);
-		canvas.drawBitmap(_contentBitmap, -pad, -pad, _contentPaint);
+		if (_softBlurSigma > 0)
+			drawSoftBlurred(canvas, pad);
+		else
+			canvas.drawBitmap(_contentBitmap, -pad, -pad, _contentPaint);
 	}
 
 }
