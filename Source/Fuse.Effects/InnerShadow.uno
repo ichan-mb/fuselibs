@@ -72,6 +72,8 @@ namespace Fuse.Effects
 			var shape = Element as INativeEffectShape;
 			if (shape == null)
 				return false;
+			if (shape.NativeOutlineFromText)
+				return target.SetTextInnerShadow(Color, Offset, Size);
 			return target.SetInnerShadow(Color, Offset, Size, shape.NativeCornerRadius, shape.NativeOutline);
 		}
 
