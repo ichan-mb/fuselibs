@@ -38,6 +38,8 @@
     "iOS/Helpers.mm:objcsource:iOS",
     "iOS/CanvasViewGroup.h:objcheader:iOS",
     "iOS/CanvasViewGroup.mm:objcsource:iOS",
+    "iOS/HalftoneView.h:objcheader:iOS",
+    "iOS/HalftoneView.m:objcsource:iOS",
     "iOS/BackdropBlurView.h:objcheader:iOS",
     "iOS/BackdropBlurView.m:objcsource:iOS",
     "iOS/ContainerView.h:objcheader:iOS",
