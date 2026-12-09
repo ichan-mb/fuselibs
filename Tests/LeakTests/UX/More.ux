@@ -30,4 +30,6 @@
 	<Rectangle ux:Class="UX.Leaks.DesaturateEffect" Height="4"><Desaturate /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
 	<Rectangle ux:Class="UX.Leaks.DuotoneEffect" Height="4"><Duotone /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
 	<Rectangle ux:Class="UX.Leaks.HalftoneEffect" Height="4"><Halftone /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
+	<Rectangle ux:Class="UX.Leaks.ColorAdjustEffect" Height="4"><ColorAdjust Hue="90" Invert="0.5" Tint="#ff000044" /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
+	<Rectangle ux:Class="UX.Leaks.InnerShadowEffect" Height="4" CornerRadius="4"><InnerShadow /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
 </Panel>
