@@ -8,6 +8,7 @@ namespace Fuse.Effects
 {
 	/** DropShadow applies an underlying shadow to an @Element.
 		@examples Docs/DropShadow/Examples.md
+		@remarks Docs/DropShadow/Remarks.md
 	*/
 	public class DropShadow : BasicEffect
 	{

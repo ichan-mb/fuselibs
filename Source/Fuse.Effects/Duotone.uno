@@ -10,6 +10,7 @@ namespace Fuse.Effects
 
 	/** Applies a duotone effect to an @Element.
 		@examples Docs/Duotone/Examples.md
+		@remarks Docs/Duotone/Remarks.md
 	*/
 	public class Duotone : BasicEffect
 	{

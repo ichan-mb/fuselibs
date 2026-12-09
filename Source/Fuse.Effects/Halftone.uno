@@ -9,6 +9,7 @@ namespace Fuse.Effects
 {
 	/** Applies a classic halftone effect to an @Element.
 		@examples Docs/Halftone/Examples.md
+		@remarks Docs/Halftone/Remarks.md
 	*/
 	public sealed class Halftone : BasicEffect
 	{
