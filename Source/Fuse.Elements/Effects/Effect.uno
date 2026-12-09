@@ -49,6 +49,7 @@ namespace Fuse.Effects
 
 		protected void OnRenderingChanged()
 		{
+			if (Element != null) Element.OnEffectRenderingChanged(this);
 			if (RenderingChanged != null) RenderingChanged(this);
 		}
 
@@ -57,6 +58,7 @@ namespace Fuse.Effects
 
 		protected void OnRenderBoundsChanged()
 		{
+			if (Element != null) Element.OnEffectRenderBoundsChanged(this);
 			if (RenderBoundsChanged != null) RenderBoundsChanged(this);
 		}
 

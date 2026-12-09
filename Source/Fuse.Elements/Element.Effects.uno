@@ -56,8 +56,6 @@ namespace Fuse.Elements
 				_compositionEffects++;
 
 			Effects.Add(e);
-			e.RenderingChanged += OnEffectRenderingChanged;
-			e.RenderBoundsChanged += OnEffectRenderBoundsChanged;
 			InvalidateVisual();
 		}
 
@@ -67,17 +65,15 @@ namespace Fuse.Elements
 				_compositionEffects--;
 
 			Effects.Remove(e);
-			e.RenderingChanged -= OnEffectRenderingChanged;
-			e.RenderBoundsChanged -= OnEffectRenderBoundsChanged;
 			InvalidateVisual();
 		}
 
-		void OnEffectRenderingChanged(Effect e)
+		internal void OnEffectRenderingChanged(Effect e)
 		{
 			InvalidateVisual();
 		}
 
-		void OnEffectRenderBoundsChanged(Effect e)
+		internal void OnEffectRenderBoundsChanged(Effect e)
 		{
 			InvalidateRenderBoundsWithEffects();
 		}
