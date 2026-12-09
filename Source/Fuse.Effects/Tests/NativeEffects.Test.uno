@@ -57,6 +57,15 @@ namespace Fuse.Effects.Test
 			return true;
 		}
 
+		public float4 InnerShadowColor;
+		public bool InnerShadowCircle;
+		public bool SetInnerShadow(float4 color, float2 offset, float radius, float4 cornerRadius, bool circle)
+		{
+			InnerShadowColor = color;
+			InnerShadowCircle = circle;
+			return true;
+		}
+
 		public bool SetBlur(float sigma)
 		{
 			BlurSigma = sigma;
@@ -308,6 +317,25 @@ namespace Fuse.Effects.Test
 				r.ApplyNativeEffects(target);
 				Assert.AreEqual(1, target.ColorMatrix[0], 1e-3f);
 				Assert.AreEqual(0, target.ColorMatrix[1], 1e-3f);
+			}
+		}
+
+		[Test]
+		public void InnerShadowIsApplied()
+		{
+			var host = new NativeEffectsRenderer();
+			var c = new Circle();
+			var shadow = new InnerShadow();
+			shadow.Color = float4(1, 0, 0, 0.5f);
+			c.Children.Add(shadow);
+			host.Children.Add(c);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				var target = new RecordingEffectTarget();
+				c.ApplyNativeEffects(target);
+				Assert.AreEqual(0.5f, target.InnerShadowColor.W);
+				Assert.IsTrue(target.InnerShadowCircle);
 			}
 		}
 

@@ -12,6 +12,7 @@ namespace Fuse.Controls.Native
 	[Require("source.include", "iOS/CanvasViewGroup.h")]
 	[Require("source.include", "iOS/BackdropBlurView.h")]
 	[Require("source.include", "iOS/HalftoneView.h")]
+	[Require("source.include", "iOS/InnerShadowView.h")]
 	[Require("xcode.framework", "Metal")]
 	[Require("xcode.framework", "CoreVideo")]
 	[Require("source.include", "CoreGraphics/CoreGraphics.h")]
@@ -133,6 +134,7 @@ namespace Fuse.Controls.Native
 		public void ClearEffects()
 		{
 			ClearHalftone();
+			ClearInnerShadow();
 			ClearBackdropBlur();
 			ClearShadow();
 		}
@@ -143,6 +145,44 @@ namespace Fuse.Controls.Native
 			SetShadowImpl(color.X, color.Y, color.Z, Math.Min(1.0f, color.W * scale), offset.X, offset.Y, radius);
 			return true;
 		}
+
+		public bool SetInnerShadow(float4 color, float2 offset, float radius, float4 cornerRadius, bool circle)
+		{
+			return SetInnerShadowImpl(color.X, color.Y, color.Z, color.W, offset.X, offset.Y, radius, cornerRadius.X, cornerRadius.Y, cornerRadius.Z, cornerRadius.W, circle);
+		}
+
+		[Foreign(Language.ObjC)]
+		bool SetInnerShadowImpl(float r, float g, float b, float a, float offsetX, float offsetY, float radius, float tl, float tr, float br, float bl, bool circle)
+		@{
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			InnerShadowView* shadow = [[InnerShadowView alloc] init];
+			shadow.red = r;
+			shadow.green = g;
+			shadow.blue = b;
+			shadow.shadowAlpha = a;
+			shadow.shadowOffsetValue = CGSizeMake(offsetX, offsetY);
+			shadow.radius = radius;
+			shadow.topLeft = tl;
+			shadow.topRight = tr;
+			shadow.bottomRight = br;
+			shadow.bottomLeft = bl;
+			shadow.isCircle = circle;
+			shadow.frame = view.bounds;
+			[view addSubview:shadow];
+			[shadow apply];
+			return true;
+		@}
+
+		[Foreign(Language.ObjC)]
+		void ClearInnerShadow()
+		@{
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			for (UIView* subview in [view.subviews copy])
+			{
+				if ([subview isKindOfClass:[InnerShadowView class]])
+					[subview removeFromSuperview];
+			}
+		@}
 
 		public bool SetBlur(float sigma)
 		{

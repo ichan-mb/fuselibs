@@ -1,7 +1,7 @@
 # Native effects visual test
 
 One screen with a cell for every native view effect (`DropShadow`, `Blur`, `Desaturate`, `Duotone`,
-`Halftone`, `Mask`, `Glass`) and a few combinations, rendered on a booted iOS simulator or a running
+`Halftone`, `Mask`, `Glass`, `ColorAdjust`, `InnerShadow`) and a few combinations, rendered on a booted iOS simulator or a running
 Android emulator/device and compared with a stored screenshot.
 
     ./run.sh ios                 # compare with goldens/ios-<simulator name>.png
