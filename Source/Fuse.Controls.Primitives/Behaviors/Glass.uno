@@ -271,21 +271,7 @@ namespace Fuse.Effects
 			var blur = EffectHelpers.Instance.Blur(blurRegion.ColorBuffer, dc, Sigma * bg.AbsoluteZoom);
 			FramebufferPool.Release(blurRegion);
 
-			draw Fuse.Drawing.Planar.Image
-			{
-				DrawContext: dc;
-				Visual: Element;
-				Position: elementRect.Minimum;
-				Invert: true;
-				Size: elementRect.Size;
-				Texture: original.ColorBuffer;
-
-				float4 m: sample(blur.ColorBuffer, TexCoord, Uno.Graphics.SamplerState.LinearClamp);
-				PixelColor: TextureColor * float4(m.XYZ * m.W, m.W) * float4(LumaRange, 1);
-
-				apply Fuse.Drawing.PreMultipliedAlphaCompositing;
-				DepthTestEnabled: false;
-			};
+			Drawer.Instance.Draw(dc, Element, elementRect, original.ColorBuffer, blur.ColorBuffer, LumaRange);
 
 			FramebufferPool.Release(original);
 			FramebufferPool.Release(blurRegion);
@@ -294,6 +280,34 @@ namespace Fuse.Effects
 			original = null;
 			blurRegion = null;
 			blur = null;
+		}
+
+		class Drawer
+		{
+			static Drawer _instance;
+			public static Drawer Instance
+			{
+				get { return _instance ?? (_instance = new Drawer()); }
+			}
+
+			public void Draw(DrawContext dc, Element element, Rect elementRect, texture2D originalTexture, texture2D blurTexture, float3 lumaRange)
+			{
+						draw Fuse.Drawing.Planar.Image
+						{
+							DrawContext: dc;
+							Visual: element;
+							Position: elementRect.Minimum;
+							Invert: true;
+							Size: elementRect.Size;
+							Texture: originalTexture;
+
+							float4 m: sample(blurTexture, TexCoord, Uno.Graphics.SamplerState.LinearClamp);
+							PixelColor: TextureColor * float4(m.XYZ * m.W, m.W) * float4(lumaRange, 1);
+
+							apply Fuse.Drawing.PreMultipliedAlphaCompositing;
+							DepthTestEnabled: false;
+						};
+			}
 		}
 	}
 }
