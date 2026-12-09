@@ -12,5 +12,5 @@ Android emulator/device and compared with a stored screenshot.
 its own (`--update`, after looking at `out/<platform>-<device>.png`). The status bar and navigation bar
 are cropped before comparing. On failure `out/diff-*.png` shows the difference, amplified.
 
-Known, intended differences: `Halftone` is not drawn on iOS (no Core Animation filter), Android shows
-it only on API 33 and up; iOS `Spread` is an approximation; iOS `Glass` blurs everything behind it.
+Known, intended differences: Android draws `Halftone` only on API 33 and up; iOS `Spread` is an
+approximation; iOS `Glass` blurs everything behind it.
