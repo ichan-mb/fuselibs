@@ -1,0 +1,11 @@
+{
+  "Title": "NativeEffectsVisual",
+  "RootNamespace": "",
+  "Packages": [
+    "Fuse"
+  ],
+  "Includes": [
+    "MainView.ux:UX",
+    "mask.png:Bundle"
+  ]
+}
