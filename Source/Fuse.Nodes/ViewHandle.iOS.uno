@@ -11,6 +11,9 @@ namespace Fuse.Controls.Native
 	[Require("source.include", "iOS/Helpers.h")]
 	[Require("source.include", "iOS/CanvasViewGroup.h")]
 	[Require("source.include", "iOS/BackdropBlurView.h")]
+	[Require("source.include", "iOS/HalftoneView.h")]
+	[Require("xcode.framework", "Metal")]
+	[Require("xcode.framework", "CoreVideo")]
 	[Require("source.include", "CoreGraphics/CoreGraphics.h")]
 	[Require("source.include", "QuartzCore/QuartzCore.h")]
 	[Require("source.include", "objc/message.h")]
@@ -129,6 +132,7 @@ namespace Fuse.Controls.Native
 
 		public void ClearEffects()
 		{
+			ClearHalftone();
 			ClearBackdropBlur();
 			ClearShadow();
 		}
@@ -177,8 +181,36 @@ namespace Fuse.Controls.Native
 
 		public bool SetHalftone(float spacing, float intensity, float smoothness, float dotTint, float paperTint)
 		{
-			return false;
+			return SetHalftoneImpl(spacing, intensity, smoothness, dotTint, paperTint);
 		}
+
+		[Foreign(Language.ObjC)]
+		bool SetHalftoneImpl(float spacing, float intensity, float smoothness, float dotTint, float paperTint)
+		@{
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			HalftoneView* halftone = [[HalftoneView alloc] initWithHost:view];
+			halftone.spacing = spacing;
+			halftone.intensity = intensity;
+			halftone.smoothness = smoothness;
+			halftone.dotTint = dotTint;
+			halftone.paperTint = paperTint;
+			[view addSubview:halftone];
+			return true;
+		@}
+
+		[Foreign(Language.ObjC)]
+		void ClearHalftone()
+		@{
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			for (UIView* subview in [view.subviews copy])
+			{
+				if ([subview isKindOfClass:[HalftoneView class]])
+				{
+					[(HalftoneView*)subview detach];
+					[subview removeFromSuperview];
+				}
+			}
+		@}
 
 		public bool SetColorMatrix(float[] matrix)
 		{
