@@ -28,9 +28,23 @@
 - (CGPathRef)newShapePath:(CGRect)rect
 {
 	CGMutablePathRef path = CGPathCreateMutable();
-	if (self.isCircle)
+	if (self.outline != nil)
 	{
-		CGPathAddEllipseInRect(path, NULL, rect);
+		NSUInteger count = self.outline.count / 7;
+		for (NSUInteger i = 0; i < count; i++)
+		{
+			NSUInteger o = i * 7;
+			int type = [self.outline[o] intValue];
+			CGPoint to = CGPointMake([self.outline[o + 1] floatValue], [self.outline[o + 2] floatValue]);
+			if (type == 0)
+				CGPathMoveToPoint(path, NULL, to.x, to.y);
+			else if (type == 1)
+				CGPathAddLineToPoint(path, NULL, to.x, to.y);
+			else if (type == 2)
+				CGPathAddCurveToPoint(path, NULL, [self.outline[o + 3] floatValue], [self.outline[o + 4] floatValue], [self.outline[o + 5] floatValue], [self.outline[o + 6] floatValue], to.x, to.y);
+			else
+				CGPathCloseSubpath(path);
+		}
 		return path;
 	}
 	CGFloat limit = MIN(rect.size.width, rect.size.height) / 2;

@@ -58,11 +58,11 @@ namespace Fuse.Effects.Test
 		}
 
 		public float4 InnerShadowColor;
-		public bool InnerShadowCircle;
-		public bool SetInnerShadow(float4 color, float2 offset, float radius, float4 cornerRadius, bool circle)
+		public float[] InnerShadowOutline;
+		public bool SetInnerShadow(float4 color, float2 offset, float radius, float4 cornerRadius, float[] outline)
 		{
 			InnerShadowColor = color;
-			InnerShadowCircle = circle;
+			InnerShadowOutline = outline;
 			return true;
 		}
 
@@ -338,12 +338,14 @@ namespace Fuse.Effects.Test
 				var target = new RecordingEffectTarget();
 				c.ApplyNativeEffects(target);
 				Assert.AreEqual(0.5f, target.InnerShadowColor.W);
-				Assert.IsTrue(target.InnerShadowCircle);
+				Assert.IsTrue(target.InnerShadowOutline != null);
+				Assert.AreEqual(0, target.InnerShadowOutline.Length % 7);
+				Assert.AreEqual(0, target.InnerShadowOutline[0]);
 
 				target = new RecordingEffectTarget();
 				panel.ApplyNativeEffects(target);
 				Assert.AreEqual(0.5f, target.InnerShadowColor.W);
-				Assert.IsFalse(target.InnerShadowCircle);
+				Assert.IsTrue(target.InnerShadowOutline == null);
 			}
 		}
 

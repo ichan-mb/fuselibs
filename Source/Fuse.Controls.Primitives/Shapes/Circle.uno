@@ -1,4 +1,5 @@
 using Uno;
+using Uno.Collections;
 using Uno.UX;
 
 using Fuse.Elements;
@@ -54,11 +55,8 @@ namespace Fuse.Controls
 		<Circle Width="150" Height="150" Color="#f00" StartAngleDegrees="135" LengthAngleDegrees="145" />
 		```
 	*/
-	public partial class Circle : EllipticalShape, Fuse.Controls.Native.INativeEffectShape
+	public partial class Circle : EllipticalShape
 	{
-		float4 Fuse.Controls.Native.INativeEffectShape.NativeCornerRadius { get { return float4(0); } }
-		bool Fuse.Controls.Native.INativeEffectShape.NativeIsEllipse { get { return true; } }
-
 		internal float Radius
 		{
 			get
@@ -75,6 +73,11 @@ namespace Fuse.Controls
 		protected override SurfacePath CreateSurfacePath(Surface surface)
 		{
 			return CreateEllipticalPath( surface, Center, float2(Radius), true );
+		}
+
+		internal override IList<LineSegment> GetOutlineSegments()
+		{
+			return CreateEllipticalSegments( Center, float2(Radius), true );
 		}
 	}
 }

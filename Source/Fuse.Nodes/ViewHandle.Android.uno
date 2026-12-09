@@ -140,7 +140,7 @@ namespace Fuse.Controls.Native
 			return SetShadowImpl(argb, offset.X, offset.Y, radius / 2.0f, spreadFactor * spreadFactor);
 		}
 
-		public bool SetInnerShadow(float4 color, float2 offset, float radius, float4 cornerRadius, bool circle)
+		public bool SetInnerShadow(float4 color, float2 offset, float radius, float4 cornerRadius, float[] outline)
 		{
 			var argb = ((int)(color.W * 255.0f + 0.5f) << 24)
 				| ((int)(color.X * 255.0f + 0.5f) << 16)
@@ -149,13 +149,13 @@ namespace Fuse.Controls.Native
 			var corners = new float[] {
 				cornerRadius.X, cornerRadius.X, cornerRadius.Y, cornerRadius.Y,
 				cornerRadius.Z, cornerRadius.Z, cornerRadius.W, cornerRadius.W };
-			return SetInnerShadowImpl(argb, offset.X, offset.Y, radius / 2.0f, corners, circle);
+			return SetInnerShadowImpl(argb, offset.X, offset.Y, radius / 2.0f, corners, outline);
 		}
 
 		[Foreign(Language.Java)]
-		bool SetInnerShadowImpl(int color, float dx, float dy, float sigma, float[] corners, bool circle)
+		bool SetInnerShadowImpl(int color, float dx, float dy, float sigma, float[] corners, float[] outline)
 		@{
-			return com.fuse.android.views.ViewGroup.setInnerShadow((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, color, dx, dy, sigma, corners.copyArray(), circle);
+			return com.fuse.android.views.ViewGroup.setInnerShadow((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, color, dx, dy, sigma, corners.copyArray(), outline == null ? null : outline.copyArray());
 		@}
 
 		[Foreign(Language.Java)]

@@ -146,13 +146,13 @@ namespace Fuse.Controls.Native
 			return true;
 		}
 
-		public bool SetInnerShadow(float4 color, float2 offset, float radius, float4 cornerRadius, bool circle)
+		public bool SetInnerShadow(float4 color, float2 offset, float radius, float4 cornerRadius, float[] outline)
 		{
-			return SetInnerShadowImpl(color.X, color.Y, color.Z, color.W, offset.X, offset.Y, radius * 0.5f, cornerRadius.X, cornerRadius.Y, cornerRadius.Z, cornerRadius.W, circle);
+			return SetInnerShadowImpl(color.X, color.Y, color.Z, color.W, offset.X, offset.Y, radius * 0.5f, cornerRadius.X, cornerRadius.Y, cornerRadius.Z, cornerRadius.W, outline, outline == null ? -1 : outline.Length);
 		}
 
 		[Foreign(Language.ObjC)]
-		bool SetInnerShadowImpl(float r, float g, float b, float a, float offsetX, float offsetY, float radius, float tl, float tr, float br, float bl, bool circle)
+		bool SetInnerShadowImpl(float r, float g, float b, float a, float offsetX, float offsetY, float radius, float tl, float tr, float br, float bl, float[] outline, int outlineCount)
 		@{
 			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
 			InnerShadowView* shadow = [[InnerShadowView alloc] init];
@@ -166,7 +166,13 @@ namespace Fuse.Controls.Native
 			shadow.topRight = tr;
 			shadow.bottomRight = br;
 			shadow.bottomLeft = bl;
-			shadow.isCircle = circle;
+			if (outlineCount >= 0)
+			{
+				NSMutableArray* values = [NSMutableArray arrayWithCapacity:outlineCount];
+				for (int i = 0; i < outlineCount; i++)
+					[values addObject:[NSNumber numberWithFloat:[outline[i] floatValue]]];
+				shadow.outline = values;
+			}
 			shadow.frame = view.bounds;
 			[view addSubview:shadow];
 			[shadow apply];

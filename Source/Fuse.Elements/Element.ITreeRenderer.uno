@@ -133,6 +133,20 @@ namespace Fuse.Elements
 				t.RootingStarted(this);
 		}
 
+		internal void NativeOutlineChanged()
+		{
+			if (!_nativeEffectsApplied)
+				return;
+			for (int i = 0; i < Effects.Count; i++)
+			{
+				if (Effects[i].UsesNativeShape)
+				{
+					NotifyTreeRendererEffectsChanged();
+					return;
+				}
+			}
+		}
+
 		bool _nativeEffectsApplied;
 		void NotifyTreeRendererEffectsChanged()
 		{

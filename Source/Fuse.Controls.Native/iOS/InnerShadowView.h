@@ -12,7 +12,7 @@
 @property (nonatomic) CGFloat topRight;
 @property (nonatomic) CGFloat bottomRight;
 @property (nonatomic) CGFloat bottomLeft;
-@property (nonatomic) BOOL isCircle;
+@property (nonatomic, copy) NSArray<NSNumber*>* outline;
 
 - (instancetype)init;
 - (void)apply;

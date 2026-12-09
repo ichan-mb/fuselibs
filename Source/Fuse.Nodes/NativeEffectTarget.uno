@@ -7,7 +7,7 @@ namespace Fuse.Controls.Native
 	{
 		void ClearEffects();
 		bool SetShadow(float4 color, float2 offset, float radius, float spread);
-		bool SetInnerShadow(float4 color, float2 offset, float radius, float4 cornerRadius, bool circle);
+		bool SetInnerShadow(float4 color, float2 offset, float radius, float4 cornerRadius, float[] outline);
 		bool SetBlur(float sigma);
 		bool SetMask(FileSource file, int mode);
 		bool SetColorMatrix(float[] matrix);
@@ -18,7 +18,7 @@ namespace Fuse.Controls.Native
 	public interface INativeEffectShape
 	{
 		float4 NativeCornerRadius { get; }
-		bool NativeIsEllipse { get; }
+		float[] NativeOutline { get; }
 	}
 
 	public static class NativeColorMatrix
