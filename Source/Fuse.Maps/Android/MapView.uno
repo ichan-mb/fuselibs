@@ -1,5 +1,6 @@
 using Uno;
 using Uno.Collections;
+using Uno.Threading;
 using Fuse;
 using Fuse.Controls;
 using Fuse.Android.Permissions;
@@ -55,6 +56,7 @@ namespace Fuse.Maps.Android
 
 		public override void Dispose()
 		{
+			CancelLocationPermission();
 			SemanticControl.MapViewClient = null;
 			IsReady = false;
 			if (_mapView!=null)
@@ -294,6 +296,17 @@ namespace Fuse.Maps.Android
 			}
 		}
 
+		Future<PlatformPermission[]> _locationPermission;
+
+		void CancelLocationPermission()
+		{
+			if (_locationPermission != null)
+			{
+				_locationPermission.Cancel();
+				_locationPermission = null;
+			}
+		}
+
 		bool _showLocation;
 		public bool ShowMyLocation {
 			get {
@@ -311,7 +324,9 @@ namespace Fuse.Maps.Android
 							Permissions.Android.ACCESS_COARSE_LOCATION
 						};
 						var cmd = new ShowLocationCommand(_mapView, _showLocation);
-						Permissions.Request(permissions).Then(cmd.Execute, cmd.Reject);
+						CancelLocationPermission();
+						_locationPermission = Permissions.Request(permissions);
+						_locationPermission.Then(cmd.Execute, cmd.Reject);
 					}
 					else
 					{

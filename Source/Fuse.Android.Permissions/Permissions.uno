@@ -34,6 +34,12 @@ namespace Fuse.Android.Permissions
         {
             Resolve(_permission);
         }
+
+        public override void Cancel(bool shutdownGracefully = false)
+        {
+            if defined(ANDROID)
+                Permissions.CancelRequest(this);
+        }
     }
 
     class PermissionsPromise : Promise<PlatformPermission[]>, IPermissionPromise
@@ -47,6 +53,12 @@ namespace Fuse.Android.Permissions
         public void Resolve()
         {
             Resolve(_permissions);
+        }
+
+        public override void Cancel(bool shutdownGracefully = false)
+        {
+            if defined(ANDROID)
+                Permissions.CancelRequest(this);
         }
     }
 
@@ -93,6 +105,17 @@ namespace Fuse.Android.Permissions
         static void requestPermissions(Promise<PlatformPermission[]> promise, string[] permissionNames)
         @{
             com.fuse.Permissions.startPermissionRequest((UnoObject)promise, permissionNames.copyArray());
+        @}
+
+        internal static void CancelRequest(object promise)
+        {
+            cancelRequest(promise);
+        }
+
+        [Foreign(Language.Java)]
+        static void cancelRequest(object promise)
+        @{
+            com.fuse.Permissions.cancelPermissionRequest((UnoObject)promise);
         @}
 
         static void Succeeded(object promise)

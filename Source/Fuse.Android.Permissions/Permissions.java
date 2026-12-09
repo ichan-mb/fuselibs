@@ -64,6 +64,21 @@ public final class Permissions {
         }
     }
 
+    public static void cancelPermissionRequest(UnoObject promise)
+    {
+        long pointer = promise._GetRetainedUnoPtr();
+
+        for (int i = _requests.size() - 1; i >= 0; i--)
+        {
+            PermissionsRequest request = _requests.get(i);
+            if (request.promise != null && request.promise._GetRetainedUnoPtr() == pointer)
+                _requests.remove(i);
+        }
+
+        if (_currentRequest != null && _currentRequest.promise != null && _currentRequest.promise._GetRetainedUnoPtr() == pointer)
+            _currentRequest.promise = null;
+    }
+
     private static void nextRequest()
     {
         if( _currentRequest != null || _requests.size() == 0)
