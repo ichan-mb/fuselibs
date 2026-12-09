@@ -415,8 +415,14 @@ namespace Fuse.Elements
 		{
 			var t = TreeRenderer;
 			if (t != null)
+			{
 				t.Placed(this);
+				if (NativeOutlineDependsOnSize)
+					NativeOutlineChanged();
+			}
 		}
+
+		internal virtual bool NativeOutlineDependsOnSize { get { return false; } }
 
 		internal void InternArrangePaddingBox(LayoutParams lp) { ArrangePaddingBox(lp); }
 
