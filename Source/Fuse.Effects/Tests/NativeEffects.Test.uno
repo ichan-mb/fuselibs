@@ -328,6 +328,44 @@ namespace Fuse.Effects.Test
 		}
 
 		[Test]
+		public void ColorTransformMatrix()
+		{
+			var host = new NativeEffectsRenderer();
+			var r = new Rectangle();
+			var transform = new ColorTransform();
+			r.Children.Add(transform);
+			host.Children.Add(r);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				var target = new RecordingEffectTarget();
+				target.ColorMatrix = null;
+				r.ApplyNativeEffects(target);
+				Assert.IsTrue(target.ColorMatrix == null);
+
+				transform.Matrix = "0, 1, 0, 0, 0.1  1 0 0 0 0  0,0,1,0,0  0,0,0,0.5,0";
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(0, target.ColorMatrix[0], 1e-4f);
+				Assert.AreEqual(1, target.ColorMatrix[1], 1e-4f);
+				Assert.AreEqual(0.1f, target.ColorMatrix[4], 1e-4f);
+				Assert.AreEqual(1, target.ColorMatrix[5], 1e-4f);
+				Assert.AreEqual(0.5f, target.ColorMatrix[18], 1e-4f);
+
+				transform.Amount = 0.5f;
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(0.5f, target.ColorMatrix[0], 1e-4f);
+				Assert.AreEqual(0.5f, target.ColorMatrix[1], 1e-4f);
+				Assert.AreEqual(0.05f, target.ColorMatrix[4], 1e-4f);
+				Assert.AreEqual(0.75f, target.ColorMatrix[18], 1e-4f);
+
+				target.ColorMatrix = null;
+				transform.Amount = 0;
+				r.ApplyNativeEffects(target);
+				Assert.IsTrue(target.ColorMatrix == null);
+			}
+		}
+
+		[Test]
 		public void InnerShadowIsApplied()
 		{
 			var host = new NativeEffectsRenderer();
