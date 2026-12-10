@@ -34,4 +34,5 @@
 	<Rectangle ux:Class="UX.Leaks.InnerShadowEffect" Height="4" CornerRadius="4"><InnerShadow /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
 	<Text ux:Class="UX.Leaks.InnerShadowTextEffect" Value="Inner shadow text"><InnerShadow /><Fuse.Leaks.Test.LeakCounter /></Text>
 	<Image ux:Class="UX.Leaks.InnerShadowImageEffect" Height="4"><InnerShadow /><Fuse.Leaks.Test.LeakCounter /></Image>
+	<Rectangle ux:Class="UX.Leaks.ColorTransformEffect" Height="4"><ColorTransform Matrix="0,1,0,0,0 1,0,0,0,0 0,0,1,0,0 0,0,0,1,0" Amount="0.5" /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
 </Panel>
