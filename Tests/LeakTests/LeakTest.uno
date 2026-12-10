@@ -359,6 +359,11 @@ namespace Fuse.Leaks.Test
 
 		[Test]
 		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void ElevationEffect() { LeakCheck.AssertFreed(NewElevationEffect); }
+		static Node NewElevationEffect() { return new UX.Leaks.ElevationEffect(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
 		public void InnerShadowEffect() { LeakCheck.AssertFreed(NewInnerShadowEffect); }
 		static Node NewInnerShadowEffect() { return new UX.Leaks.InnerShadowEffect(); }
 

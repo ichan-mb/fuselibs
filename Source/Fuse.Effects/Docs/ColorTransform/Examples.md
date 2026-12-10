@@ -1,3 +1,16 @@
+The quickest way is a preset. The following makes an @Image grayscale:
+```xml
+	<Image File="photo.png">
+	    <ColorTransform Preset="Grayscale" />
+	</Image>
+```
+The presets are `Grayscale`, `Sepia`, `Invert`, `Warm` and `Cool`, and `Amount` mixes them with the original colours, so a preset can be animated in:
+```xml
+	<Image File="photo.png">
+	    <ColorTransform Preset="Sepia" Amount="0.6" />
+	</Image>
+```
+
 The following example turns an @Image into sepia.
 ```xml
 	<Image File="photo.png">

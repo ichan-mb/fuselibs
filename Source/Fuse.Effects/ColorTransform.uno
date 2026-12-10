@@ -7,7 +7,24 @@ using Fuse.Nodes;
 
 namespace Fuse.Effects
 {
-	/** Transforms the colours of an @Element with a colour matrix.
+	/** Ready-made colour transforms for @ColorTransform. */
+	public enum ColorPreset
+	{
+		/** No preset: the colours are transformed by the `Matrix`, if there is one. */
+		None,
+		/** Turns the colours into shades of grey. */
+		Grayscale,
+		/** The brown tones of an old photograph. */
+		Sepia,
+		/** Inverts the colours and keeps the alpha. */
+		Invert,
+		/** Shifts the colours towards red and yellow. */
+		Warm,
+		/** Shifts the colours towards blue. */
+		Cool
+	}
+
+	/** Transforms the colours of an @Element with a colour matrix, given as a `Preset` or as a `Matrix`.
 		@examples Docs/ColorTransform/Examples.md
 		@remarks Docs/ColorTransform/Remarks.md
 	*/
@@ -15,6 +32,43 @@ namespace Fuse.Effects
 	{
 		public ColorTransform() : base(EffectType.Composition)
 		{
+		}
+
+		ColorPreset _preset;
+		/** A ready-made colour transform. Setting it replaces the `Matrix`, and setting the `Matrix` replaces the preset. */
+		public ColorPreset Preset
+		{
+			get { return _preset; }
+			set
+			{
+				if (_preset != value)
+				{
+					_preset = value;
+					_matrixText = null;
+					_values = PresetValues(value);
+					_matrixValid = false;
+					OnRenderingChanged();
+				}
+			}
+		}
+
+		static float[] PresetValues(ColorPreset preset)
+		{
+			switch (preset)
+			{
+				case ColorPreset.Grayscale:
+					return NativeColorMatrix.Saturation(1).ToArray();
+				case ColorPreset.Sepia:
+					return new float[] { 0.393f, 0.769f, 0.189f, 0, 0, 0.349f, 0.686f, 0.168f, 0, 0, 0.272f, 0.534f, 0.131f, 0, 0, 0, 0, 0, 1, 0 };
+				case ColorPreset.Invert:
+					return NativeColorMatrix.Invert(1).ToArray();
+				case ColorPreset.Warm:
+					return new float[] { 1.1f, 0, 0, 0, 0.02f, 0, 1.0f, 0, 0, 0, 0, 0, 0.85f, 0, -0.02f, 0, 0, 0, 1, 0 };
+				case ColorPreset.Cool:
+					return new float[] { 0.88f, 0, 0, 0, -0.02f, 0, 1.0f, 0, 0, 0, 0, 0, 1.12f, 0, 0.02f, 0, 0, 0, 1, 0 };
+				default:
+					return null;
+			}
 		}
 
 		string _matrixText;
@@ -28,6 +82,7 @@ namespace Fuse.Effects
 				if (_matrixText != value)
 				{
 					_matrixText = value;
+					_preset = ColorPreset.None;
 					_values = Parse(value);
 					_matrixValid = false;
 					OnRenderingChanged();

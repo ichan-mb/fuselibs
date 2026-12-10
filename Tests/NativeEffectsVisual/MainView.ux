@@ -1,6 +1,6 @@
 <App Background="#F6F1EA">
 	<ClientPanel>
-		<Grid ColumnCount="3" RowCount="9" Margin="6">
+		<Grid ColumnCount="3" RowCount="11" Margin="6">
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow_spread --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa" Spread="0.5"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow_color --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="14" Distance="9" Angle="45" Color="#ff0000cc"/></Rectangle></Panel>
@@ -28,6 +28,12 @@
 			<Panel Height="100" Background="#F6F1EA"><!-- colortransform_sepia --><Image File="photo.png" Width="110" Height="70" Alignment="Center"><ColorTransform Matrix="0.393,0.769,0.189,0,0 0.349,0.686,0.168,0,0 0.272,0.534,0.131,0,0 0,0,0,1,0"/></Image></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- colortransform_half --><Image File="photo.png" Width="110" Height="70" Alignment="Center"><ColorTransform Matrix="0.393,0.769,0.189,0,0 0.349,0.686,0.168,0,0 0.272,0.534,0.131,0,0 0,0,0,1,0" Amount="0.5"/></Image></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- colortransform_swap --><Image File="photo.png" Width="110" Height="70" Alignment="Center"><ColorTransform Matrix="0,0,1,0,0 0,1,0,0,0 1,0,0,0,0 0,0,0,0.6,0"/></Image></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- colortransform_preset_gray --><Image File="photo.png" Width="110" Height="70" Alignment="Center"><ColorTransform Preset="Grayscale"/></Image></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- colortransform_preset_warm --><Image File="photo.png" Width="110" Height="70" Alignment="Center"><ColorTransform Preset="Warm"/></Image></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- colortransform_preset_cool --><Image File="photo.png" Width="110" Height="70" Alignment="Center"><ColorTransform Preset="Cool"/></Image></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- elevation_2 --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><Elevation Level="2"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- elevation_8 --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><Elevation Level="8"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- elevation_20 --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><Elevation Level="20"/></Rectangle></Panel>
 		</Grid>
 	</ClientPanel>
 </App>
