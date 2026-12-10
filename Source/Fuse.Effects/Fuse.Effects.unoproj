@@ -28,6 +28,7 @@
     "Desaturate.uno:source",
     "Duotone.uno:source",
     "DropShadow.uno:source",
+    "Elevation.uno:source",
     "EffectHelpers.Blur.uno:source",
     "Halftone.uno:source",
     "Mask.uno:source"

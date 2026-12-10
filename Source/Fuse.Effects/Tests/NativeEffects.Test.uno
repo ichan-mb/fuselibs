@@ -366,6 +366,81 @@ namespace Fuse.Effects.Test
 		}
 
 		[Test]
+		public void ColorTransformPreset()
+		{
+			var host = new NativeEffectsRenderer();
+			var r = new Rectangle();
+			var transform = new ColorTransform();
+			r.Children.Add(transform);
+			host.Children.Add(r);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				var target = new RecordingEffectTarget();
+				target.ColorMatrix = null;
+				transform.Preset = ColorPreset.Sepia;
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(0.393f, target.ColorMatrix[0], 1e-4f);
+				Assert.AreEqual(1, target.ColorMatrix[18], 1e-4f);
+
+				transform.Preset = ColorPreset.Grayscale;
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(target.ColorMatrix[0], target.ColorMatrix[5], 1e-4f);
+				Assert.AreEqual(target.ColorMatrix[1], target.ColorMatrix[6], 1e-4f);
+
+				transform.Preset = ColorPreset.Invert;
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(-1, target.ColorMatrix[0], 1e-4f);
+				Assert.AreEqual(1, target.ColorMatrix[4], 1e-4f);
+
+				transform.Matrix = "1,0,0,0,0 0,1,0,0,0 0,0,1,0,0 0,0,0,1,0";
+				Assert.AreEqual(ColorPreset.None, transform.Preset);
+
+				target.ColorMatrix = null;
+				transform.Matrix = null;
+				r.ApplyNativeEffects(target);
+				Assert.IsTrue(target.ColorMatrix == null);
+			}
+		}
+
+		[Test]
+		public void ElevationLevel()
+		{
+			var host = new NativeEffectsRenderer();
+			var r = new Rectangle();
+			var elevation = new Elevation();
+			r.Children.Add(elevation);
+			host.Children.Add(r);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				var target = new RecordingEffectTarget();
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(0, target.Shadows);
+
+				elevation.Level = 2;
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(1, target.Shadows);
+				var low = target.ShadowColor.W;
+				var lowRadius = target.ShadowRadius;
+				Assert.IsTrue(low > 0.1f);
+
+				elevation.Level = 16;
+				r.ApplyNativeEffects(target);
+				Assert.IsTrue(target.ShadowColor.W > low);
+				Assert.IsTrue(target.ShadowRadius > lowRadius);
+
+				elevation.Level = 100;
+				Assert.AreEqual(24.0f, elevation.Level, 1e-4f);
+
+				var before = target.Shadows;
+				elevation.Level = 0;
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(before, target.Shadows);
+			}
+		}
+
+		[Test]
 		public void InnerShadowIsApplied()
 		{
 			var host = new NativeEffectsRenderer();
