@@ -14,44 +14,54 @@ namespace Fuse.Controls
 
 		protected override SurfacePath CreateSurfacePath(Surface surface)
 		{
+			return surface.CreatePath(CreateRectangleSegments(0));
+		}
+
+		internal override SurfacePath CreateStrokeSurfacePath(Surface surface, float delta)
+		{
+			return surface.CreatePath(CreateRectangleSegments(delta));
+		}
+
+		List<LineSegment> CreateRectangleSegments(float delta)
+		{
 			var rs = ActualSize;
-			var useCornerRadius = ConstrainedCornerRadius;
+			var radius = ConstrainedCornerRadius;
+			var left = -delta;
+			var top = -delta;
+			var right = rs.X + delta;
+			var bottom = rs.Y + delta;
+			if (right < left)
+				left = right = (left + right) * 0.5f;
+			if (bottom < top)
+				top = bottom = (top + bottom) * 0.5f;
 
-			var rect = new List<LineSegment>{
-				new LineSegment{ Type = LineSegmentType.Move, To = float2(useCornerRadius[0],0) },
+			var tl = Math.Max(0, radius[0] + delta);
+			var tr = Math.Max(0, radius[1] + delta);
+			var br = Math.Max(0, radius[2] + delta);
+			var bl = Math.Max(0, radius[3] + delta);
 
-				new LineSegment{ Type = LineSegmentType.Straight,
-					To = float2(rs.X - useCornerRadius[1],0) },
-				new LineSegment{ Type = LineSegmentType.EllipticArc,
-					To = float2(rs.X, useCornerRadius[1]),
-					A = float2(useCornerRadius[1]), B = float2(0),
-					Flags = LineSegmentFlags.EllipticArcSweep },
+			var list = new List<LineSegment>();
+			list.Add(new LineSegment{ Type = LineSegmentType.Move, To = float2(left + tl, top) });
+			list.Add(new LineSegment{ Type = LineSegmentType.Straight, To = float2(right - tr, top) });
+			AddCorner(list, tr, float2(right, top + tr));
+			list.Add(new LineSegment{ Type = LineSegmentType.Straight, To = float2(right, bottom - br) });
+			AddCorner(list, br, float2(right - br, bottom));
+			list.Add(new LineSegment{ Type = LineSegmentType.Straight, To = float2(left + bl, bottom) });
+			AddCorner(list, bl, float2(left, bottom - bl));
+			list.Add(new LineSegment{ Type = LineSegmentType.Straight, To = float2(left, top + tl) });
+			AddCorner(list, tl, float2(left + tl, top));
+			list.Add(new LineSegment{ Type = LineSegmentType.Close });
+			return list;
+		}
 
-				new LineSegment{ Type = LineSegmentType.Straight,
-					To = float2(rs.X,rs.Y - useCornerRadius[2]) },
-				new LineSegment{ Type = LineSegmentType.EllipticArc,
-					To = float2(rs.X-useCornerRadius[2],rs.Y),
-					A = float2(useCornerRadius[2]), B = float2(0),
-					Flags = LineSegmentFlags.EllipticArcSweep },
-
-				new LineSegment{ Type = LineSegmentType.Straight,
-					To = float2(useCornerRadius[3],rs.Y) },
-				new LineSegment{ Type = LineSegmentType.EllipticArc,
-					To = float2(0,rs.Y-useCornerRadius[3]),
-					A = float2(useCornerRadius[3]), B = float2(0),
-					Flags = LineSegmentFlags.EllipticArcSweep },
-
-				new LineSegment{ Type = LineSegmentType.Straight,
-					To = float2(0,useCornerRadius[0]) },
-				new LineSegment{ Type = LineSegmentType.EllipticArc,
-					To = float2(useCornerRadius[0],0),
-					A = float2(useCornerRadius[0]), B = float2(0),
-					Flags = LineSegmentFlags.EllipticArcSweep },
-
-				new LineSegment{ Type = LineSegmentType.Close },
-			};
-
-			return surface.CreatePath(rect);
+		static void AddCorner(List<LineSegment> list, float radius, float2 to)
+		{
+			if (radius <= 0)
+				return;
+			list.Add(new LineSegment{ Type = LineSegmentType.EllipticArc,
+				To = to,
+				A = float2(radius), B = float2(0),
+				Flags = LineSegmentFlags.EllipticArcSweep });
 		}
 	}
 }

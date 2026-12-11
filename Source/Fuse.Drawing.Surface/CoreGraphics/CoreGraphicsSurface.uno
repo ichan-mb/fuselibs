@@ -376,18 +376,9 @@ namespace Fuse.Drawing
 			Fuse.Diagnostics.UserError( "Unsupported brush", fill );
 		}
 
-		static bool _strokeWarning;
 		public override void StrokePath( SurfacePath path, Stroke stroke )
 		{
 			VerifyBegun();
-
-			//TODO: Adjust for stroke alignment, CoreGraphics supports only centered
-			if ((stroke.Offset != 0 || stroke.Alignment != StrokeAlignment.Center)
-				&& !_strokeWarning)
-			{
-				_strokeWarning = true;
-				Fuse.Diagnostics.UserWarning( "iOS/macOS does not support non-center alignment strokes", stroke );
-			}
 
 			var cgPath = path as CoreGraphicsSurfacePath;
 			if (cgPath == null)

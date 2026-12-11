@@ -75,6 +75,11 @@ namespace Fuse.Controls
 			return CreateEllipticalPath( surface, Center, float2(Radius), true );
 		}
 
+		internal override SurfacePath CreateStrokeSurfacePath(Surface surface, float delta)
+		{
+			return CreateEllipticalPath( surface, Center, float2(Math.Max(0, Radius + delta)), true );
+		}
+
 		internal override IList<LineSegment> GetOutlineSegments()
 		{
 			return CreateEllipticalSegments( Center, float2(Radius), true );
