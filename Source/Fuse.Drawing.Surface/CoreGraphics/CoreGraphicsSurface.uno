@@ -203,6 +203,13 @@ namespace Fuse.Drawing
 				return;
 			}
 
+			var mesh = brush as MeshGradient;
+			if (mesh != null)
+			{
+				_meshImages[mesh] = CreateMeshImage(mesh.BakePremultipliedBytes(), MeshGradient.BakedSize);
+				return;
+			}
+
 			var imageFill = brush as ImageFill;
 			if (imageFill != null)
 			{
@@ -215,6 +222,7 @@ namespace Fuse.Drawing
 
 		Dictionary<Brush, IntPtr> _gradientBrushes = new Dictionary<Brush,IntPtr>();
 		Dictionary<Brush, IntPtr> _angularTables = new Dictionary<Brush,IntPtr>();
+		Dictionary<Brush, IntPtr> _meshImages = new Dictionary<Brush,IntPtr>();
 		void PrepareGradient(GradientBrush lg)
 		{
 			var stops = lg.SortedStops;
@@ -313,6 +321,11 @@ namespace Fuse.Drawing
 				ReleaseAngularTable(ip);
 				_angularTables.Remove(brush);
 			}
+			if (_meshImages.TryGetValue( brush, out ip ))
+			{
+				ReleaseImage(_context, ip);
+				_meshImages.Remove(brush);
+			}
 			if (_imageBrushes.TryGetValue( brush, out ip ))
 			{
 				VerifyCreated();
@@ -374,6 +387,21 @@ namespace Fuse.Drawing
 				var startRadius = radialGradient.GetEffectiveStartRadius(ElementSize) * _pixelsPerPoint;
 				var endRadius = radialGradient.GetEffectiveEndRadius(ElementSize) * _pixelsPerPoint;
 				FillPathRadialGradient(_context, path, gradient, center.X, center.Y, startRadius, endRadius, eoFill);
+				return;
+			}
+
+			var meshGradient = fill as MeshGradient;
+			if (meshGradient != null)
+			{
+				IntPtr image;
+				if (!_meshImages.TryGetValue( fill, out image ))
+				{
+					Fuse.Diagnostics.InternalError( "Unprepared MeshGradient", fill );
+					return;
+				}
+
+				var meshSize = ElementSize * _pixelsPerPoint;
+				FillPathMesh(_context, path, image, meshSize.X, meshSize.Y, eoFill);
 				return;
 			}
 
@@ -717,6 +745,33 @@ namespace Fuse.Drawing
 				table[i] = pr | (pg << 8) | (pb << 16) | (pa << 24);
 			}
 			return table;
+		@}
+
+		[Foreign(Language.ObjC)]
+		static IntPtr CreateMeshImage(byte[] bytes, int size)
+		@{
+			uArray* arr = [bytes unoArray];
+			NSData* data = [NSData dataWithBytes:arr->Ptr() length:arr->Length()];
+			CGDataProviderRef provider = CGDataProviderCreateWithCFData((CFDataRef)data);
+			CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+			CGImageRef image = CGImageCreate(size, size, 8, 32, (size_t)size * 4, space,
+				kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big, provider, NULL, true, kCGRenderingIntentDefault);
+			CGColorSpaceRelease(space);
+			CGDataProviderRelease(provider);
+			return (void*)image;
+		@}
+
+		[Foreign(Language.CPlusPlus)]
+		static void FillPathMesh(IntPtr cp, IntPtr path, IntPtr image, float width, float height, bool eoFill)
+		@{
+			auto ctx = (CGLib::Context*)cp;
+			ctx->SaveState();
+			ctx->ClipPath((CGPathRef)path, eoFill);
+			CGContextSetInterpolationQuality(ctx->Context, kCGInterpolationHigh);
+			CGContextTranslateCTM(ctx->Context, 0, height);
+			CGContextScaleCTM(ctx->Context, 1, -1);
+			CGContextDrawImage(ctx->Context, CGRectMake(0, 0, width, height), (CGImageRef)image);
+			ctx->RestoreState();
 		@}
 
 		[Foreign(Language.CPlusPlus)]

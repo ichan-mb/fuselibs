@@ -62,5 +62,82 @@ namespace Fuse.Drawing.Test
 			Assert.AreEqual(2, linear.SortedStops.Length);
 			Assert.IsTrue(radial is GradientBrush && angular is GradientBrush && linear is GradientBrush);
 		}
+
+		static MeshGradient TwoByTwo()
+		{
+			return new MeshGradient(2,
+				new MeshPoint(float4(1, 0, 0, 1)), new MeshPoint(float4(0, 1, 0, 1)),
+				new MeshPoint(float4(0, 0, 1, 1)), new MeshPoint(float4(1, 1, 1, 1)));
+		}
+
+		[Test]
+		public void MeshValidity()
+		{
+			var g = new MeshGradient();
+			Assert.AreEqual(3, g.Columns);
+			Assert.IsFalse(g.IsValid);
+
+			Assert.IsTrue(TwoByTwo().IsValid);
+			Assert.AreEqual(2, TwoByTwo().Rows);
+
+			var ragged = new MeshGradient(2, new MeshPoint(), new MeshPoint(), new MeshPoint());
+			Assert.IsFalse(ragged.IsValid);
+
+			var oneRow = new MeshGradient(3, new MeshPoint(), new MeshPoint(), new MeshPoint());
+			Assert.IsFalse(oneRow.IsValid);
+		}
+
+		[Test]
+		public void MeshCornersHaveTheColorsOfTheirPoints()
+		{
+			var colors = TwoByTwo().BakeColors();
+			var n = MeshGradient.BakedSize;
+			Assert.AreEqual(n * n, colors.Length);
+			AssertNear(float4(1, 0, 0, 1), colors[0]);
+			AssertNear(float4(0, 1, 0, 1), colors[n - 1]);
+			AssertNear(float4(0, 0, 1, 1), colors[(n - 1) * n]);
+			AssertNear(float4(1, 1, 1, 1), colors[n * n - 1]);
+		}
+
+		[Test]
+		public void MeshBlendsBetweenItsPoints()
+		{
+			var colors = TwoByTwo().BakeColors();
+			var n = MeshGradient.BakedSize;
+			var middle = colors[(n / 2) * n + n / 2];
+			Assert.IsTrue(middle.X > 0.3f && middle.X < 0.7f);
+			Assert.IsTrue(middle.Y > 0.3f && middle.Y < 0.7f);
+			Assert.IsTrue(middle.Z > 0.3f && middle.Z < 0.7f);
+			Assert.AreEqual(1, middle.W, 1e-4f);
+		}
+
+		[Test]
+		public void InvalidMeshUsesItsFirstColor()
+		{
+			var g = new MeshGradient(3, new MeshPoint(float4(0, 1, 0, 1)), new MeshPoint(float4(1, 0, 0, 1)));
+			var colors = g.BakeColors();
+			AssertNear(float4(0, 1, 0, 1), colors[0]);
+			AssertNear(float4(0, 1, 0, 1), colors[colors.Length / 2]);
+		}
+
+		[Test]
+		public void MeshBytesArePremultiplied()
+		{
+			var g = new MeshGradient(2, new MeshPoint(float4(1, 0, 0, 0.5f)), new MeshPoint(float4(1, 0, 0, 0.5f)),
+				new MeshPoint(float4(1, 0, 0, 0.5f)), new MeshPoint(float4(1, 0, 0, 0.5f)));
+			var bytes = g.BakePremultipliedBytes();
+			Assert.AreEqual(MeshGradient.BakedSize * MeshGradient.BakedSize * 4, bytes.Length);
+			Assert.AreEqual(128, (int)bytes[0], 1);
+			Assert.AreEqual(0, (int)bytes[1]);
+			Assert.AreEqual(128, (int)bytes[3], 1);
+		}
+
+		static void AssertNear(float4 expected, float4 actual)
+		{
+			Assert.AreEqual(expected.X, actual.X, 0.05f);
+			Assert.AreEqual(expected.Y, actual.Y, 0.05f);
+			Assert.AreEqual(expected.Z, actual.Z, 0.05f);
+			Assert.AreEqual(expected.W, actual.W, 0.05f);
+		}
 	}
 }

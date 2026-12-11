@@ -32,6 +32,7 @@ PAGES = {
     3: (3, [
         "line", "polyline", "polygon",
         "ring", "ring_slice", "pie",
+        "mesh_rect", "mesh_circle", "mesh_stroke",
     ]),
 }
 
@@ -53,7 +54,7 @@ MIN_OVERLAP_FOR = {
     "pie": 0.90,
 }
 
-SHADED_CELLS = {"radial", "angular", "gradient_stroke"}
+SHADED_CELLS = {"radial", "angular", "gradient_stroke", "mesh_rect", "mesh_circle", "mesh_stroke"}
 
 GLYPH_CELLS = {"text_wrap": "dark", "textview": "dark"}
 PLATFORM_SKIP = {"ios": {"text_box"}, "android": set()}

@@ -29,4 +29,5 @@
 	<Panel ux:Class="UX.Leaks.ImageUrlBound" Height="4"><JavaScript>var Observable = require("FuseJS/Observable"); exports.u = Observable("file:///nonexistent.png")</JavaScript><Image Url="{u}"><Fuse.Leaks.Test.LeakCounter /></Image></Panel>
 	<Panel ux:Class="UX.Leaks.ToggleSwitchPair" Height="4"><Switch ux:Name="sw" /><WhileTrue Value="{ReadProperty sw.Value}"><Change Target="p.Opacity" Value="0.5" /></WhileTrue><Panel ux:Name="p"><Fuse.Leaks.Test.LeakCounter /></Panel></Panel>
 	<Text ux:Class="UX.Leaks.TextFillStroke" Value="x" StrokeWidth="1"><TextFill><RadialGradient><GradientStop Offset="0" Color="#f00" /><GradientStop Offset="1" Color="#00f" /></RadialGradient></TextFill><Fuse.Leaks.Test.LeakCounter /></Text>
+	<Rectangle ux:Class="UX.Leaks.MeshFill" Height="4"><MeshGradient Columns="2"><MeshPoint Color="#f00" /><MeshPoint Color="#0f0" /><MeshPoint Color="#00f" /><MeshPoint Color="#fff" /></MeshGradient><Stroke Width="1"><MeshGradient Columns="2"><MeshPoint Color="#f00" /><MeshPoint Color="#0f0" /><MeshPoint Color="#00f" /><MeshPoint Color="#fff" /></MeshGradient></Stroke><Fuse.Leaks.Test.LeakCounter /></Rectangle>
 </Panel>

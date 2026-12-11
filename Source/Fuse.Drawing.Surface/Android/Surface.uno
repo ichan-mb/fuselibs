@@ -192,6 +192,21 @@ namespace Fuse.Drawing
 				return;
 			}
 
+			var meshFill = fill as MeshGradient;
+			if (meshFill != null)
+			{
+				Java.Object bitmap;
+				if (!_gradientBrushes.TryGetValue( fill, out bitmap ))
+				{
+					Fuse.Diagnostics.InternalError( "Unprepared MeshGradient", fill );
+					return;
+				}
+
+				var meshSize = ElementSize * _pixelsPerPoint;
+				FillPathMesh(SurfaceContext, path, bitmap, meshSize.X, meshSize.Y, paint);
+				return;
+			}
+
 			var radialGradient = fill as RadialGradient;
 			if (radialGradient != null)
 			{
@@ -305,6 +320,35 @@ namespace Fuse.Drawing
 			// and therefore needs to clip to the path before drawing
 			// On Android, we can just call `drawPath` which clips
 			// to the right area for us
+			Canvas canvas = context.canvas;
+			int index = canvas.save();
+			canvas.drawPath((Path) path, paint);
+			canvas.restoreToCount(index);
+		@}
+
+		[Foreign(Language.Java)]
+		static Java.Object CreateMeshBitmap(int[] colors, int size)
+		@{
+			return android.graphics.Bitmap.createBitmap(colors.copyArray(), size, size, android.graphics.Bitmap.Config.ARGB_8888);
+		@}
+
+		[Foreign(Language.Java)]
+		static void FillPathMesh(Java.Object cp, Java.Object path, Java.Object bitmapObject,
+			float width, float height, Java.Object pretendPaint)
+		@{
+			GraphicsSurfaceContext context = (GraphicsSurfaceContext) cp;
+
+			Paint paint = (Paint) pretendPaint;
+			if (paint == null) paint = new Paint();
+
+			Bitmap bitmap = (Bitmap) bitmapObject;
+			BitmapShader shader = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+			Matrix matrix = new Matrix();
+			matrix.setScale(width / bitmap.getWidth(), height / bitmap.getHeight());
+			shader.setLocalMatrix(matrix);
+			paint.setShader(shader);
+			paint.setFilterBitmap(true);
+
 			Canvas canvas = context.canvas;
 			int index = canvas.save();
 			canvas.drawPath((Path) path, paint);
@@ -532,6 +576,13 @@ namespace Fuse.Drawing
 
 			if (brush is ISolidColor)
 			{
+				return;
+			}
+
+			var meshGradient = brush as MeshGradient;
+			if (meshGradient != null)
+			{
+				_gradientBrushes[meshGradient] = CreateMeshBitmap(meshGradient.BakeArgb(), MeshGradient.BakedSize);
 				return;
 			}
 
