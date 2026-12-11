@@ -52,6 +52,38 @@ namespace Fuse.Controls
 			set { SetCornerRadius(value, this); }
 		}
 
+		static Selector _cornerSmoothingName = "CornerSmoothing";
+		float _cornerSmoothing;
+		/**
+			Makes the rounded corners continuous, like the corners of iOS icons, instead of plain circular arcs.
+
+			The corner curve starts to bend earlier and eases into the arc, so there is no visible point where the straight
+			edge ends and the circle begins. `0` (the default) gives circular corners and `1` the smoothest corners. A value
+			of about `0.6` matches iOS. It has no effect on a rectangle without `CornerRadius`.
+
+			```xml
+			<Rectangle Width="120" Height="120" Color="#3b82f6" CornerRadius="28" CornerSmoothing="0.6" />
+			```
+
+			As with dashed strokes, a rectangle that has a smoothing is drawn through the surface (also inside a @GraphicsView), decided when it is rooted. If it
+			has no smoothing then, setting one later has no effect.
+
+			@default 0
+		*/
+		public float CornerSmoothing
+		{
+			get { return _cornerSmoothing; }
+			set
+			{
+				if (_cornerSmoothing != value)
+				{
+					_cornerSmoothing = value;
+					OnPropertyChanged(_cornerSmoothingName);
+					InvalidateSurfacePath();
+				}
+			}
+		}
+
 		/**
 			Limits the corner radius to half the size provided (usually the ActualSize).
 		*/

@@ -19,6 +19,37 @@ namespace Fuse.Controls.Primitives.Test
 		}
 
 		[Test]
+		public void CornerSmoothingDefaultsToCircular()
+		{
+			var r = new Rectangle();
+			Assert.AreEqual(0, r.CornerSmoothing);
+			r.CornerSmoothing = 0.6f;
+			Assert.AreEqual(0.6f, r.CornerSmoothing);
+		}
+
+		[Test]
+		public void StrokeShorthandsReachTheStroke()
+		{
+			var r = new Rectangle();
+			r.StrokeWidth = 2;
+			r.StrokeDashLength = 5;
+			r.StrokeDashOffset = 1;
+			r.StrokeTrimStart = 0.25f;
+			r.StrokeTrimEnd = 0.75f;
+
+			var stroke = r.Strokes[0];
+			Assert.AreEqual(5, stroke.DashLength);
+			Assert.AreEqual(5, stroke.GapLength);
+			Assert.AreEqual(1, stroke.DashOffset);
+			Assert.AreEqual(0.25f, stroke.TrimStart);
+			Assert.AreEqual(0.75f, stroke.TrimEnd);
+			Assert.IsTrue(stroke.IsDashed && stroke.IsTrimmed);
+
+			r.StrokeGapLength = 2;
+			Assert.AreEqual(2, stroke.GapLength);
+		}
+
+		[Test]
 		public void NullStoke()
 		{
 			var s = new Rectangle();
