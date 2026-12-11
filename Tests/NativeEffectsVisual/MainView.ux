@@ -1,6 +1,6 @@
 <App Background="#F6F1EA">
 	<ClientPanel>
-		<Grid ColumnCount="3" RowCount="13" Margin="6">
+		<Grid ColumnCount="3" RowCount="14" Margin="6">
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow_spread --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa" Spread="0.5"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow_color --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="14" Distance="9" Angle="45" Color="#ff0000cc"/></Rectangle></Panel>
@@ -40,6 +40,9 @@
 			<Panel Height="60" Background="#F6F1EA"><!-- shader_uniforms --><GraphicsView Background="#F6F1EA"><Rectangle Width="110" Height="44" Color="#ffffff" Alignment="Center"><ShaderEffect><ShaderFloat UniformName="uAmount" Value="0.8"/><ShaderVector UniformName="uTint" Value="#ff3300"/>uniform float uAmount; uniform vec4 uTint; vec4 effect(vec2 uv) { vec4 c = texture2D(uTexture, uv); return vec4(mix(c.rgb, uTint.rgb, uAmount) * c.a, c.a); }</ShaderEffect></Rectangle></GraphicsView></Panel>
 			<Panel Height="60" Background="#F6F1EA"><!-- shader_texture1 --><GraphicsView Background="#F6F1EA"><Rectangle Width="110" Height="44" Color="#ffffff" Alignment="Center"><ShaderEffect File="photo.png">vec4 effect(vec2 uv) { vec4 c = texture2D(uTexture, uv); return sampleImage(uv) * c.a; }</ShaderEffect></Rectangle></GraphicsView></Panel>
 			<Panel Height="60" Background="#F6F1EA"><!-- shader_pointer_idle --><GraphicsView Background="#F6F1EA"><Rectangle Width="110" Height="44" Color="#3b82f6" CornerRadius="8" Alignment="Center"><ShaderEffect>vec4 effect(vec2 uv) { vec4 c = texture2D(uTexture, uv); float g = smoothstep(0.35, 0.0, distance(uv, uPointer.xy)) * (0.4 + 0.6 * uPointer.z); return vec4(c.rgb + g * c.a, c.a); }</ShaderEffect></Rectangle></GraphicsView></Panel>
+			<Panel Height="60" Background="#00aaff"><!-- gv_default --><GraphicsView><Rectangle Width="44" Height="44" Color="#ffffff" Alignment="Center"/></GraphicsView></Panel>
+			<Panel Height="60" Background="#00aaff"><!-- gv_clear --><GraphicsView Color="#0000"><Rectangle Width="44" Height="44" Color="#ffffff" Alignment="Center"/></GraphicsView></Panel>
+			<Panel Height="60" Background="#00aaff"><!-- gv_translucent --><GraphicsView Color="#44ff0066"><Rectangle Width="44" Height="44" Color="#ffffff" Alignment="Center"/></GraphicsView></Panel>
 		</Grid>
 	</ClientPanel>
 </App>
