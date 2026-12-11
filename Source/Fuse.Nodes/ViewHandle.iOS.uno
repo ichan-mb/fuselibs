@@ -689,9 +689,9 @@ namespace Fuse.Controls.Native
 		{
 			var fillSize = lp.Size;
 			if (!lp.HasX)
-				fillSize.X = 1e6f;
+				fillSize.X = lp.HasMaxX ? lp.MaxX : 1e6f;
 			if (!lp.HasY)
-				fillSize.Y = 1e6f;
+				fillSize.Y = lp.HasMaxY ? lp.MaxY : 1e6f;
 
 			var maxSize = iOSDevice.CompensateForOrientation(fillSize);
 

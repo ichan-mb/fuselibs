@@ -475,16 +475,18 @@ namespace Fuse.Controls.Native
 		public virtual float2 Measure(LayoutParams lp, float density)
 		{
 			var handle = NativeHandle;
-			Measure(handle, (int)(lp.X * density), (int)(lp.Y * density), lp.HasX, lp.HasY);
+			var w = lp.HasX ? lp.X : (lp.HasMaxX ? lp.MaxX : 0.0f);
+			var h = lp.HasY ? lp.Y : (lp.HasMaxY ? lp.MaxY : 0.0f);
+			Measure(handle, (int)(w * density), (int)(h * density), lp.HasX, lp.HasY, lp.HasMaxX, lp.HasMaxY);
 			var res = float2(GetMeasuredWidth(handle) / density, GetMeasuredHeight(handle) / density);
 			return res;
 		}
 
 		[Foreign(Language.Java)]
-		static void Measure(Java.Object handle, int w, int h, bool hasX, bool hasY)
+		static void Measure(Java.Object handle, int w, int h, bool hasX, bool hasY, bool hasMaxX, bool hasMaxY)
 		@{
-			int wSpec = hasX ? android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY) : 0;
-			int hSpec = hasY ? android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY) : 0;
+			int wSpec = hasX ? android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY) : (hasMaxX ? android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.AT_MOST) : 0);
+			int hSpec = hasY ? android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY) : (hasMaxY ? android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.AT_MOST) : 0);
 			android.view.View view = (android.view.View)handle;
 			view.measure(wSpec, hSpec);
 		@}
