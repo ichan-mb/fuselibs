@@ -1,0 +1,2 @@
+Source/Fuse.Effects/Tests Fuse.Effects.Test
+Tests/LeakTests Fuse.Leaks.Test
