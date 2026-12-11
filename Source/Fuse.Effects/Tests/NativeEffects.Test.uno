@@ -606,5 +606,27 @@ namespace Fuse.Effects.Test
 				Assert.AreEqual(DiagnosticType.Unsupported, d[0].Type);
 			}
 		}
+
+		[Test]
+		public void ShaderEffectUnsupportedExplainsGraphicsView()
+		{
+			var host = new NativeEffectsRenderer();
+			var r = new Rectangle();
+			var shader = new ShaderEffect();
+			shader.Fragment = "vec4 effect(vec2 uv) { return texture2D(uTexture, uv); }";
+			r.Children.Add(shader);
+			host.Children.Add(r);
+
+			using (var dg = new RecordDiagnosticGuard())
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				dg.DequeueAll();
+				r.ApplyNativeEffects(new RecordingEffectTarget());
+				var d = dg.DequeueAll();
+				Assert.AreEqual(1, d.Count);
+				Assert.AreEqual(DiagnosticType.Unsupported, d[0].Type);
+				Assert.IsTrue(d[0].Message.Contains("GraphicsView"));
+			}
+		}
 	}
 }

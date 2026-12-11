@@ -75,6 +75,8 @@ namespace Fuse.Effects
 			return false;
 		}
 
+		public virtual string NativeUnsupportedHint { get { return null; } }
+
 		public virtual bool Active { get { return true; } }
 
 		//given the input RenderBounds return the new bounds

@@ -29,7 +29,10 @@ namespace Fuse.Elements
 			foreach (var e in _effects)
 			{
 				if (!e.ApplyNative(target))
-					Fuse.Diagnostics.Unsupported(e.GetType() + " is not supported in native views", e);
+				{
+					var hint = e.NativeUnsupportedHint;
+					Fuse.Diagnostics.Unsupported(e.GetType() + " is not supported in native views" + (hint == null ? "" : ". " + hint), e);
+				}
 			}
 		}
 

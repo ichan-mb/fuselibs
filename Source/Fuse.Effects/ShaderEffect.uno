@@ -71,6 +71,11 @@ namespace Fuse.Effects
 			get { return !_failed && !string.IsNullOrEmpty(_fragment); }
 		}
 
+		public override string NativeUnsupportedHint
+		{
+			get { return "Put the element inside a <GraphicsView> to use ShaderEffect"; }
+		}
+
 		public override bool ApplyNative(INativeEffectTarget target)
 		{
 			return !Active;
