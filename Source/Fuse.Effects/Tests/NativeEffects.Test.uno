@@ -404,6 +404,33 @@ namespace Fuse.Effects.Test
 		}
 
 		[Test]
+		public void ShaderEffectActive()
+		{
+			var host = new NativeEffectsRenderer();
+			var r = new Rectangle();
+			var shader = new ShaderEffect();
+			r.Children.Add(shader);
+			host.Children.Add(r);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				Assert.IsFalse(shader.Active);
+				Assert.IsTrue(shader.ApplyNative(new RecordingEffectTarget()));
+
+				shader.Fragment = "vec4 effect(vec2 uv) { return texture2D(uTexture, uv); }";
+				Assert.IsTrue(shader.Active);
+				Assert.IsFalse(shader.ApplyNative(new RecordingEffectTarget()));
+
+				shader.Param = float4(1, 2, 3, 4);
+				Assert.AreEqual(float4(1, 2, 3, 4), shader.Param);
+
+				shader.Animated = true;
+				shader.Animated = false;
+				Assert.IsTrue(shader.Active);
+			}
+		}
+
+		[Test]
 		public void ElevationLevel()
 		{
 			var host = new NativeEffectsRenderer();

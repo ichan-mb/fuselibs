@@ -1,6 +1,6 @@
 <App Background="#F6F1EA">
 	<ClientPanel>
-		<Grid ColumnCount="3" RowCount="11" Margin="6">
+		<Grid ColumnCount="3" RowCount="12" Margin="6">
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow_spread --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa" Spread="0.5"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow_color --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="14" Distance="9" Angle="45" Color="#ff0000cc"/></Rectangle></Panel>
@@ -34,6 +34,9 @@
 			<Panel Height="100" Background="#F6F1EA"><!-- elevation_2 --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><Elevation Level="2"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- elevation_8 --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><Elevation Level="8"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- elevation_20 --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><Elevation Level="20"/></Rectangle></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- shader_wave --><GraphicsView Background="#F6F1EA"><Image File="photo.png" Width="110" Height="70" Alignment="Center"><ShaderEffect Param="0.04, 18, 0, 0">vec4 effect(vec2 uv) { uv.x += uParam.x * sin(uv.y * uParam.y); return texture2D(uTexture, uv); }</ShaderEffect></Image></GraphicsView></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- shader_stripes --><GraphicsView Background="#F6F1EA"><Rectangle Width="110" Height="50" Color="#3b82f6" CornerRadius="10" Alignment="Center"><ShaderEffect>vec4 effect(vec2 uv) { return texture2D(uTexture, uv) * (0.5 + 0.5 * sin(uv.x * 30.0)); }</ShaderEffect></Rectangle></GraphicsView></Panel>
+			<Panel Height="100" Background="#F6F1EA"><!-- shader_broken --><GraphicsView Background="#F6F1EA"><Rectangle Width="110" Height="50" Color="#ee3333" Alignment="Center"><ShaderEffect>vec4 effect(vec2 uv) { return broken; }</ShaderEffect></Rectangle></GraphicsView></Panel>
 		</Grid>
 	</ClientPanel>
 </App>

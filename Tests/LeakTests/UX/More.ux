@@ -35,5 +35,6 @@
 	<Text ux:Class="UX.Leaks.InnerShadowTextEffect" Value="Inner shadow text"><InnerShadow /><Fuse.Leaks.Test.LeakCounter /></Text>
 	<Image ux:Class="UX.Leaks.InnerShadowImageEffect" Height="4"><InnerShadow /><Fuse.Leaks.Test.LeakCounter /></Image>
 	<Rectangle ux:Class="UX.Leaks.ColorTransformEffect" Height="4"><ColorTransform Matrix="0,1,0,0,0 1,0,0,0,0 0,0,1,0,0 0,0,0,1,0" Amount="0.5" /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
+	<Rectangle ux:Class="UX.Leaks.ShaderEffectLeak" Height="4"><ShaderEffect Animated="true">vec4 effect(vec2 uv) { return texture2D(uTexture, uv); }</ShaderEffect><Fuse.Leaks.Test.LeakCounter /></Rectangle>
 	<Rectangle ux:Class="UX.Leaks.ElevationEffect" Height="4"><Elevation Level="6" /><Fuse.Leaks.Test.LeakCounter /></Rectangle>
 </Panel>
