@@ -21,3 +21,7 @@ font is a little wider than the GL one and wraps earlier.
 
 The cells are listed in `compare.py` (`PAGES`) in the order they appear in the XML; `build.sh` wraps a
 page into `MainView.ux`.
+
+Trim cells (`trim_rect`, `trim_ring`, `trim_path`) are compared by outline like the dashes. In a
+GraphicsView those shapes are drawn through the same surface code as natively, so the numbers say
+that both paths agree; the shapes themselves were checked by eye against the expected geometry.

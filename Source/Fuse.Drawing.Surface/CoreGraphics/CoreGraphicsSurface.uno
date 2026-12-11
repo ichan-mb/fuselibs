@@ -17,6 +17,9 @@ namespace Fuse.Drawing
 
 	[Require("xcode.framework", "CoreGraphics")]
 	[Require("source.include", "CoreGraphics/CoreGraphicsLib.h")]
+	[Require("source.include", "vector")]
+	[Require("source.include", "algorithm")]
+	[Require("source.include", "cmath")]
 	[extern(!METAL) Require("xcode.framework", "GLKit")]
 	[extern(iOS) Require("source.include", "OpenGLES/ES2/gl.h")]
 	extern(IOS || MAC)
@@ -431,7 +434,18 @@ namespace Fuse.Drawing
 			}
 
 			var source = cgPath.Path;
+			var trimmed = IntPtr.Zero;
 			var dashed = IntPtr.Zero;
+			if (stroke.IsTrimmed)
+			{
+				var from = Math.Clamp(stroke.TrimStart, 0.0f, 1.0f);
+				var to = Math.Clamp(stroke.TrimEnd, 0.0f, 1.0f);
+				if (from == to)
+					return;
+				trimmed = CreateTrimmedPath(source, from, to);
+				source = trimmed;
+			}
+
 			if (stroke.IsDashed)
 			{
 				dashed = CreateDashedPath(source,
@@ -447,7 +461,137 @@ namespace Fuse.Drawing
 			PathRelease(strokedPath);
 			if (dashed != IntPtr.Zero)
 				PathRelease(dashed);
+			if (trimmed != IntPtr.Zero)
+				PathRelease(trimmed);
 		}
+
+		[Foreign(Language.CPlusPlus)]
+		static IntPtr CreateTrimmedPath(IntPtr path, float from, float to)
+		@{
+			struct Polyline
+			{
+				std::vector<CGPoint> Points;
+				bool Closed;
+				double Length;
+			};
+			struct Walk
+			{
+				std::vector<Polyline> Lines;
+				CGPoint Current;
+				CGPoint Start;
+			};
+
+			Walk walk;
+			walk.Current = walk.Start = CGPointMake(0, 0);
+
+			CGPathApply((CGPathRef)path, &walk, [](void* info, const CGPathElement* element)
+			{
+				auto w = (Walk*)info;
+				auto add = [w](CGPoint p)
+				{
+					if (w->Lines.empty())
+						w->Lines.push_back(Polyline());
+					w->Lines.back().Points.push_back(p);
+					w->Current = p;
+				};
+				switch (element->type)
+				{
+				case kCGPathElementMoveToPoint:
+					w->Lines.push_back(Polyline());
+					w->Start = element->points[0];
+					add(element->points[0]);
+					break;
+				case kCGPathElementAddLineToPoint:
+					add(element->points[0]);
+					break;
+				case kCGPathElementAddQuadCurveToPoint:
+				{
+					CGPoint p0 = w->Current, p1 = element->points[0], p2 = element->points[1];
+					for (int i = 1; i <= 16; ++i)
+					{
+						double t = i / 16.0, u = 1 - t;
+						add(CGPointMake(u*u*p0.x + 2*u*t*p1.x + t*t*p2.x, u*u*p0.y + 2*u*t*p1.y + t*t*p2.y));
+					}
+					break;
+				}
+				case kCGPathElementAddCurveToPoint:
+				{
+					CGPoint p0 = w->Current, p1 = element->points[0], p2 = element->points[1], p3 = element->points[2];
+					for (int i = 1; i <= 24; ++i)
+					{
+						double t = i / 24.0, u = 1 - t;
+						add(CGPointMake(
+							u*u*u*p0.x + 3*u*u*t*p1.x + 3*u*t*t*p2.x + t*t*t*p3.x,
+							u*u*u*p0.y + 3*u*u*t*p1.y + 3*u*t*t*p2.y + t*t*t*p3.y));
+					}
+					break;
+				}
+				case kCGPathElementCloseSubpath:
+					if (!w->Lines.empty())
+					{
+						w->Lines.back().Closed = true;
+						w->Lines.back().Points.push_back(w->Start);
+						w->Current = w->Start;
+					}
+					break;
+				}
+			});
+
+			double total = 0;
+			for (auto& line : walk.Lines)
+			{
+				line.Length = 0;
+				for (size_t i = 1; i < line.Points.size(); ++i)
+					line.Length += hypot(line.Points[i].x - line.Points[i-1].x, line.Points[i].y - line.Points[i-1].y);
+				total += line.Length;
+			}
+
+			CGMutablePathRef result = CGPathCreateMutable();
+			if (total <= 0)
+				return result;
+
+			auto extract = [&](double lo, double hi)
+			{
+				double base = 0;
+				for (auto& line : walk.Lines)
+				{
+					double a = std::max(lo - base, 0.0), b = std::min(hi - base, line.Length);
+					if (b > a)
+					{
+						double walked = 0;
+						bool started = false;
+						for (size_t i = 1; i < line.Points.size(); ++i)
+						{
+							CGPoint p = line.Points[i-1], q = line.Points[i];
+							double seg = hypot(q.x - p.x, q.y - p.y);
+							double s0 = walked, s1 = walked + seg;
+							walked = s1;
+							if (seg <= 0 || s1 <= a || s0 >= b)
+								continue;
+							double ta = std::max(a - s0, 0.0) / seg, tb = std::min(b - s0, seg) / seg;
+							CGPoint pa = CGPointMake(p.x + (q.x - p.x) * ta, p.y + (q.y - p.y) * ta);
+							CGPoint pb = CGPointMake(p.x + (q.x - p.x) * tb, p.y + (q.y - p.y) * tb);
+							if (!started)
+							{
+								CGPathMoveToPoint(result, nullptr, pa.x, pa.y);
+								started = true;
+							}
+							CGPathAddLineToPoint(result, nullptr, pb.x, pb.y);
+						}
+					}
+					base += line.Length;
+				}
+			};
+
+			if (from <= to)
+				extract(from * total, to * total);
+			else
+			{
+				extract(from * total, total);
+				extract(0, to * total);
+			}
+			return (void*)result;
+		@}
 
 		[Foreign(Language.CPlusPlus)]
 		static IntPtr CreateDashedPath(IntPtr path, float dash, float gap, float phase)

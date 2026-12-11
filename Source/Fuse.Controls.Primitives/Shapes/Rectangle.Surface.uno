@@ -9,7 +9,7 @@ namespace Fuse.Controls
 	{
 		protected override bool NeedSurface
 		{
-			get { return VisualContext != VisualContext.Graphics || HasDashedStroke; }
+			get { return VisualContext != VisualContext.Graphics || HasSurfaceOnlyStroke; }
 		}
 
 		protected override SurfacePath CreateSurfacePath(Surface surface)

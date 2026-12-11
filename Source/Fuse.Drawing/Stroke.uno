@@ -346,6 +346,50 @@ namespace Fuse.Drawing
 			}
 		}
 
+		static Selector _trimStartName = "TrimStart";
+		float _trimStart;
+		/**
+			Where the visible part of the stroke starts, from `0` (the start of the shape's outline) to `1` (the end).
+
+			Together with `TrimEnd` this draws only part of the outline. Animating them makes a line draw itself or a ring fill up.
+			If `TrimEnd` is smaller than `TrimStart` the visible part wraps past the end of the outline.
+		*/
+		public float TrimStart
+		{
+			get { return _trimStart; }
+			set
+			{
+				if (value == _trimStart) return;
+				_trimStart = value;
+				OnPropertyChanged(_trimStartName);
+			}
+		}
+
+		static Selector _trimEndName = "TrimEnd";
+		float _trimEnd = 1;
+		/**
+			Where the visible part of the stroke ends, from `0` to `1`. The default is `1`.
+
+			A @Rectangle starts in the top-left corner, a @Circle and an @Ellipse at 3 o'clock, and all of them go clockwise.
+			To start a ring at the top, rotate the circle by -90 degrees.
+		*/
+		public float TrimEnd
+		{
+			get { return _trimEnd; }
+			set
+			{
+				if (value == _trimEnd) return;
+				_trimEnd = value;
+				OnPropertyChanged(_trimEndName);
+			}
+		}
+
+		/** True if only part of the outline is stroked. */
+		public bool IsTrimmed
+		{
+			get { return _trimStart != 0 || _trimEnd != 1; }
+		}
+
 		/** True if the stroke is drawn as dashes. */
 		public bool IsDashed
 		{

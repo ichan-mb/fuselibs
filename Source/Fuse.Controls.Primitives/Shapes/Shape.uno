@@ -324,14 +324,32 @@ namespace Fuse.Controls
 			set { DefaultStroke.DashOffset = value; }
 		}
 
-		internal bool HasDashedStroke
+		/**
+			Sets where the visible part of the stroke for the shape starts, from 0 to 1. See @Stroke.TrimStart.
+		*/
+		public float StrokeTrimStart
+		{
+			get { return HasStrokes ? DefaultStroke.TrimStart : 0; }
+			set { DefaultStroke.TrimStart = value; }
+		}
+
+		/**
+			Sets where the visible part of the stroke for the shape ends, from 0 to 1. See @Stroke.TrimEnd.
+		*/
+		public float StrokeTrimEnd
+		{
+			get { return HasStrokes ? DefaultStroke.TrimEnd : 1; }
+			set { DefaultStroke.TrimEnd = value; }
+		}
+
+		internal bool HasSurfaceOnlyStroke
 		{
 			get
 			{
 				if (_strokes == null)
 					return false;
 				for (int i = 0; i < _strokes.Count; ++i)
-					if (_strokes[i].IsDashed)
+					if (_strokes[i].IsDashed || _strokes[i].IsTrimmed)
 						return true;
 				return false;
 			}

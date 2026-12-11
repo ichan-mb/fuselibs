@@ -30,6 +30,8 @@ namespace Fuse.Drawing
 		"android.opengl.GLES20",
 		"android.graphics.Paint",
 		"android.graphics.DashPathEffect",
+		"android.graphics.PathMeasure",
+		"java.util.ArrayList",
 		"android.graphics.LinearGradient",
 		"android.graphics.RadialGradient",
 		"android.graphics.SweepGradient",
@@ -427,13 +429,68 @@ namespace Fuse.Drawing
 
 			var cgPath = (AndroidCanvasPath)path;
 
+			var outline = cgPath.Path;
+			if (stroke.IsTrimmed)
+			{
+				var from = Math.Clamp(stroke.TrimStart, 0.0f, 1.0f);
+				var to = Math.Clamp(stroke.TrimEnd, 0.0f, 1.0f);
+				if (from == to)
+					return;
+				outline = TrimPath(outline, from, to);
+			}
+
 			var dash = stroke.IsDashed ? Math.Max(stroke.DashLength, 0.001f) * _pixelsPerPoint : 0.0f;
 			var gap = stroke.IsDashed ? stroke.GapLength * _pixelsPerPoint : 0.0f;
 			var strokedPaint = CreateStrokedPaint(stroke.Width * _pixelsPerPoint,
 					(int)stroke.LineJoin, (int)stroke.LineCap, stroke.LineJoinMiterLimit,
 					dash, gap, stroke.DashOffset * _pixelsPerPoint);
-			DrawPath(cgPath.Path, stroke.Brush, FillRule.NonZero, strokedPaint);
+			DrawPath(outline, stroke.Brush, FillRule.NonZero, strokedPaint);
 		}
+
+		[Foreign(Language.Java)]
+		static Java.Object TrimPath(Java.Object pathObject, float from, float to)
+		@{
+			Path source = (Path) pathObject;
+			Path result = new Path();
+
+			ArrayList<Float> lengths = new ArrayList<Float>();
+			float total = 0;
+			PathMeasure measure = new PathMeasure(source, false);
+			do
+			{
+				float length = measure.getLength();
+				lengths.add(length);
+				total += length;
+			}
+			while (measure.nextContour());
+
+			if (total <= 0)
+				return result;
+
+			float[] ranges = from <= to
+				? new float[] { from, to }
+				: new float[] { from, 1, 0, to };
+
+			for (int r = 0; r < ranges.length; r += 2)
+			{
+				float lo = ranges[r] * total;
+				float hi = ranges[r + 1] * total;
+				float base = 0;
+				int i = 0;
+				PathMeasure pm = new PathMeasure(source, false);
+				do
+				{
+					float length = lengths.get(i++);
+					float a = Math.max(lo - base, 0);
+					float b = Math.min(hi - base, length);
+					if (b > a)
+						pm.getSegment(a, b, result, true);
+					base += length;
+				}
+				while (pm.nextContour());
+			}
+			return result;
+		@}
 
 		[Foreign(Language.Java)]
 		static Java.Object CreateStrokedPaint(float width,
