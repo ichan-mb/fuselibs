@@ -18,6 +18,29 @@ namespace Fuse.Drawing
 		Outside,
 	}
 
+	/** Which sides of a @Rectangle a @Stroke is drawn on. */
+	[Flags]
+	public enum StrokeEdges
+	{
+		None = 0,
+		Top = 1,
+		Right = 2,
+		Bottom = 4,
+		Left = 8,
+		TopAndRight = Top | Right,
+		TopAndBottom = Top | Bottom,
+		TopAndLeft = Top | Left,
+		RightAndBottom = Right | Bottom,
+		RightAndLeft = Right | Left,
+		BottomAndLeft = Bottom | Left,
+		TopRightAndBottom = Top | Right | Bottom,
+		TopRightAndLeft = Top | Right | Left,
+		TopBottomAndLeft = Top | Bottom | Left,
+		RightBottomAndLeft = Right | Bottom | Left,
+		/** All four sides. This is the default. */
+		All = 15,
+	}
+
 	public class Stroke: PropertyObject, IPropertyListener
 	{
 		//https://github.com/fusetools/fuselibs-private/issues/3655
@@ -344,6 +367,42 @@ namespace Fuse.Drawing
 				_dashOffset = value;
 				OnPropertyChanged(_dashOffsetName);
 			}
+		}
+
+		static Selector _edgesName = "Edges";
+		StrokeEdges _edges = StrokeEdges.All;
+		/**
+			The sides of a @Rectangle the stroke is drawn on. The default is `All`.
+
+			Use it to draw only a bottom line, a left accent bar and so on. Every combination of sides has a name that lists
+			them in the order top, right, bottom, left, for example `TopAndBottom`, `RightAndLeft` or `TopRightAndLeft`.
+			Neighbouring sides join into one line along the corner between them. A side ends in the middle of a rounded corner,
+			cut straight across.
+
+			```xml
+			<Rectangle Color="#fff">
+				<Stroke Edges="Bottom" Width="1" Color="#e5e7eb" />
+				<Stroke Edges="Left" Width="4" Color="#3b82f6" />
+			</Rectangle>
+			```
+
+			Shapes other than @Rectangle draw the whole outline. As with dashes, a stroke with `Edges` set when the rectangle is rooted is drawn through the surface, also in a @GraphicsView.
+		*/
+		public StrokeEdges Edges
+		{
+			get { return _edges; }
+			set
+			{
+				if (value == _edges) return;
+				_edges = value;
+				OnPropertyChanged(_edgesName);
+			}
+		}
+
+		/** True if the stroke goes all the way around the shape. */
+		public bool HasAllEdges
+		{
+			get { return _edges == StrokeEdges.All; }
 		}
 
 		static Selector _trimStartName = "TrimStart";

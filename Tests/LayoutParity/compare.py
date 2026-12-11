@@ -22,11 +22,12 @@ PAGES = {
         "stroke_r0", "stroke_r12", "stroke_ellipse",
         "text_box", "textview", "stroke_plain",
     ]),
-    2: (4, [
+    2: (5, [
         "radial", "angular", "gradient_stroke",
         "dash_rect", "dash_round", "dash_shorthand",
         "trim_rect", "trim_ring", "trim_path",
         "squircle_fill", "squircle_stroke", "squircle_mixed",
+        "edges_basic", "edges_round", "edges_smooth",
     ]),
 }
 
@@ -39,6 +40,9 @@ MIN_OVERLAP_FOR = {
     "trim_ring": 0.90,
     "trim_path": 0.90,
     "squircle_stroke": 0.90,
+    "edges_basic": 0.90,
+    "edges_round": 0.90,
+    "edges_smooth": 0.90,
 }
 
 SHADED_CELLS = {"radial", "angular", "gradient_stroke"}

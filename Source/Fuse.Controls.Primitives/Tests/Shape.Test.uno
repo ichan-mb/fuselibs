@@ -2,6 +2,7 @@ using Uno;
 using Uno.Testing;
 
 using Fuse.Controls;
+using Fuse.Drawing;
 
 using FuseTest;
 
@@ -47,6 +48,19 @@ namespace Fuse.Controls.Primitives.Test
 
 			r.StrokeGapLength = 2;
 			Assert.AreEqual(2, stroke.GapLength);
+		}
+
+		[Test]
+		public void StrokeEdgeCombinations()
+		{
+			Assert.AreEqual(15, (int)StrokeEdges.All);
+			Assert.AreEqual(StrokeEdges.Top | StrokeEdges.Bottom, StrokeEdges.TopAndBottom);
+			Assert.AreEqual(StrokeEdges.Right | StrokeEdges.Bottom | StrokeEdges.Left, StrokeEdges.RightBottomAndLeft);
+
+			var s = new Stroke();
+			Assert.IsTrue(s.HasAllEdges);
+			s.Edges = StrokeEdges.Bottom;
+			Assert.IsFalse(s.HasAllEdges);
 		}
 
 		[Test]

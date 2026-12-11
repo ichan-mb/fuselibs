@@ -32,7 +32,7 @@ namespace Fuse.Controls
 			return CreateEllipticalPath( surface, ActualSize/2, ActualSize/2 );
 		}
 
-		internal override SurfacePath CreateStrokeSurfacePath(Surface surface, float delta)
+		internal override SurfacePath CreateStrokeSurfacePath(Surface surface, float delta, StrokeEdges edges)
 		{
 			var radius = ActualSize/2 + float2(delta);
 			return CreateEllipticalPath( surface, ActualSize/2, float2(Math.Max(0, radius.X), Math.Max(0, radius.Y)) );

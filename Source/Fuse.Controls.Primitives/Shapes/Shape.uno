@@ -342,6 +342,15 @@ namespace Fuse.Controls
 			set { DefaultStroke.TrimEnd = value; }
 		}
 
+		/**
+			Sets the sides of the shape the stroke is drawn on. See @Stroke.Edges.
+		*/
+		public StrokeEdges StrokeEdges
+		{
+			get { return HasStrokes ? DefaultStroke.Edges : StrokeEdges.All; }
+			set { DefaultStroke.Edges = value; }
+		}
+
 		internal bool HasSurfaceOnlyStroke
 		{
 			get
@@ -349,7 +358,7 @@ namespace Fuse.Controls
 				if (_strokes == null)
 					return false;
 				for (int i = 0; i < _strokes.Count; ++i)
-					if (_strokes[i].IsDashed || _strokes[i].IsTrimmed)
+					if (_strokes[i].IsDashed || _strokes[i].IsTrimmed || !_strokes[i].HasAllEdges)
 						return true;
 				return false;
 			}

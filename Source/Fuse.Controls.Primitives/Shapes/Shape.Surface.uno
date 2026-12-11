@@ -8,7 +8,7 @@ namespace Fuse.Controls
 	public abstract partial class Shape : Fuse.Controls.Native.INativeEffectShape
 	{
 		internal virtual IList<LineSegment> GetOutlineSegments() { return null; }
-		internal virtual SurfacePath CreateStrokeSurfacePath(Surface surface, float delta) { return null; }
+		internal virtual SurfacePath CreateStrokeSurfacePath(Surface surface, float delta, StrokeEdges edges) { return null; }
 		internal override bool NativeOutlineDependsOnSize { get { return true; } }
 		internal virtual float4 NativeCornerRadiusValue { get { return float4(0); } }
 
@@ -179,7 +179,10 @@ namespace Fuse.Controls
 					else if (stroke.Alignment == StrokeAlignment.Outside)
 						delta += stroke.Width * 0.5f;
 
-					var aligned = delta != 0 ? CreateStrokeSurfacePath(surface, delta) : null;
+					if (stroke.Edges == StrokeEdges.None)
+						continue;
+
+					var aligned = delta != 0 || !stroke.HasAllEdges ? CreateStrokeSurfacePath(surface, delta, stroke.Edges) : null;
 					surface.StrokePath(aligned ?? path, stroke);
 					if (aligned != null)
 						surface.DisposePath(aligned);
