@@ -14,6 +14,11 @@ namespace Fuse.Controls.Native.iOS
 		/** An image of the brush the size of a text view, to use as the pattern colour of its text. */
 		public static ObjC.Object Create(Brush brush, float2 size, float pixelsPerPoint)
 		{
+			var mesh = brush as MeshGradient;
+			if (mesh != null)
+				return RenderMesh(mesh.BakePremultipliedBytes(), MeshGradient.BakedSize,
+					size.X * pixelsPerPoint, size.Y * pixelsPerPoint, pixelsPerPoint);
+
 			var gradient = brush as GradientBrush;
 			if (gradient == null)
 			{
@@ -93,6 +98,35 @@ namespace Fuse.Controls.Native.iOS
 		static void SetValue(IntPtr a, int index, double value)
 		@{
 			((CGFloat*)a)[index] = (CGFloat)value;
+		@}
+
+		[Foreign(Language.ObjC)]
+		static ObjC.Object RenderMesh(byte[] bytes, int meshSize, float width, float height, float scale)
+		@{
+			int w = (int)ceilf(width), h = (int)ceilf(height);
+			if (w <= 0 || h <= 0)
+				return nil;
+
+			uArray* arr = [bytes unoArray];
+			NSData* data = [NSData dataWithBytes:arr->Ptr() length:arr->Length()];
+			CGDataProviderRef provider = CGDataProviderCreateWithCFData((CFDataRef)data);
+			CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+			CGImageRef mesh = CGImageCreate(meshSize, meshSize, 8, 32, (size_t)meshSize * 4, space,
+				kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big, provider, NULL, true, kCGRenderingIntentDefault);
+
+			CGContextRef ctx = CGBitmapContextCreate(nullptr, w, h, 8, 0, space,
+				kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+			CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
+			CGContextDrawImage(ctx, CGRectMake(0, 0, w, h), mesh);
+			CGImageRef cgImage = CGBitmapContextCreateImage(ctx);
+			UIImage* image = [UIImage imageWithCGImage:cgImage scale:scale orientation:UIImageOrientationUp];
+
+			CGImageRelease(cgImage);
+			CGContextRelease(ctx);
+			CGImageRelease(mesh);
+			CGColorSpaceRelease(space);
+			CGDataProviderRelease(provider);
+			return image;
 		@}
 
 		[Foreign(Language.ObjC)]

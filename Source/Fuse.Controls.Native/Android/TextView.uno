@@ -106,6 +106,14 @@ namespace Fuse.Controls.Native.Android
 				return;
 			}
 
+			var mesh = brush as Fuse.Drawing.MeshGradient;
+			if (mesh != null)
+			{
+				var meshPixels = size * pixelsPerPoint;
+				SetFillMesh(Handle, mesh.BakeArgb(), Fuse.Drawing.MeshGradient.BakedSize, meshPixels.X, meshPixels.Y);
+				return;
+			}
+
 			var gradient = brush as Fuse.Drawing.GradientBrush;
 			if (gradient == null)
 			{
@@ -179,6 +187,21 @@ namespace Fuse.Controls.Native.Android
 		@{
 			if (handle instanceof com.fuse.android.views.StrokedTextView)
 				((com.fuse.android.views.StrokedTextView)handle).setStroke(color, widthInPixels);
+		@}
+
+		[Foreign(Language.Java)]
+		static void SetFillMesh(Java.Object handle, int[] argb, int meshSize, float width, float height)
+		@{
+			android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(argb.copyArray(), meshSize, meshSize, android.graphics.Bitmap.Config.ARGB_8888);
+			android.graphics.BitmapShader shader = new android.graphics.BitmapShader(bitmap, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+			android.graphics.Matrix matrix = new android.graphics.Matrix();
+			matrix.setScale(Math.max(width, 1) / meshSize, Math.max(height, 1) / meshSize);
+			shader.setLocalMatrix(matrix);
+			if (handle instanceof com.fuse.android.views.StrokedTextView)
+			{
+				((android.widget.TextView)handle).getPaint().setFilterBitmap(true);
+				((com.fuse.android.views.StrokedTextView)handle).setFillShader(shader);
+			}
 		@}
 
 		[Foreign(Language.Java)]

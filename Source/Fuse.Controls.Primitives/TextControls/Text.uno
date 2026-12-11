@@ -92,7 +92,7 @@ namespace Fuse.Controls
 			```
 
 			The brush is sized to the text element, so a gradient spans the whole element, not only the letters.
-			It can be a color or a @LinearGradient, @RadialGradient or @AngularGradient. Changes to the stops after the text
+			It can be a color or a @LinearGradient, @RadialGradient, @AngularGradient or @MeshGradient. Changes to the stops after the text
 			is shown are not picked up; set `Fill` again to refresh.
 		*/
 		public Brush Fill
