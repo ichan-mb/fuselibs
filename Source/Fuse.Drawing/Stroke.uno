@@ -295,6 +295,63 @@ namespace Fuse.Drawing
 			}
 		}
 
+		static Selector _dashLengthName = "DashLength";
+		float _dashLength;
+		/**
+			The length of the dashes of a dashed stroke, in points. The default is `0`, which draws a solid stroke.
+
+			With `LineCap="Round"` or `"Square"` the caps add half the stroke width to each end of a dash, so a `DashLength` of `0`
+			with a `GapLength` draws dots.
+		*/
+		public float DashLength
+		{
+			get { return _dashLength; }
+			set
+			{
+				if (value == _dashLength) return;
+				_dashLength = value;
+				OnPropertyChanged(_dashLengthName);
+			}
+		}
+
+		static Selector _gapLengthName = "GapLength";
+		float _gapLength = -1;
+		/**
+			The length of the gaps between the dashes, in points. If it is not set it is the same as `DashLength`.
+		*/
+		public float GapLength
+		{
+			get { return _gapLength < 0 ? _dashLength : _gapLength; }
+			set
+			{
+				if (value == _gapLength) return;
+				_gapLength = value;
+				OnPropertyChanged(_gapLengthName);
+			}
+		}
+
+		static Selector _dashOffsetName = "DashOffset";
+		float _dashOffset;
+		/**
+			How far into the dash pattern the stroke starts, in points. Animating this makes the dashes travel along the shape.
+		*/
+		public float DashOffset
+		{
+			get { return _dashOffset; }
+			set
+			{
+				if (value == _dashOffset) return;
+				_dashOffset = value;
+				OnPropertyChanged(_dashOffsetName);
+			}
+		}
+
+		/** True if the stroke is drawn as dashes. */
+		public bool IsDashed
+		{
+			get { return GapLength > 0 && (DashLength > 0 || LineCap != Fuse.Drawing.LineCap.Butt); }
+		}
+
 		public Stroke() { }
 
 		public Stroke(Brush brush, float width = 1.0f, LineCap lineCap = Fuse.Drawing.LineCap.Butt, LineJoin lineJoin = Fuse.Drawing.LineJoin.Miter)

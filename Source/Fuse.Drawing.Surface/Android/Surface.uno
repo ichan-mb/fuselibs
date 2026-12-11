@@ -29,7 +29,10 @@ namespace Fuse.Drawing
 		"android.opengl.GLUtils",
 		"android.opengl.GLES20",
 		"android.graphics.Paint",
+		"android.graphics.DashPathEffect",
 		"android.graphics.LinearGradient",
+		"android.graphics.RadialGradient",
+		"android.graphics.SweepGradient",
 		"android.graphics.Shader.TileMode",
 		"android.graphics.Color",
 		"android.graphics.PorterDuffXfermode",
@@ -187,6 +190,38 @@ namespace Fuse.Drawing
 				return;
 			}
 
+			var radialGradient = fill as RadialGradient;
+			if (radialGradient != null)
+			{
+				Java.Object gradient;
+				if (!_gradientBrushes.TryGetValue( fill, out gradient ))
+				{
+					Fuse.Diagnostics.InternalError( "Unprepared RadialGradient", fill );
+					return;
+				}
+
+				var center = radialGradient.GetEffectiveCenter(ElementSize) * _pixelsPerPoint;
+				var radius = radialGradient.GetEffectiveEndRadius(ElementSize) * _pixelsPerPoint;
+				FillPathRadialGradient(SurfaceContext, path, gradient, center.X, center.Y, radius, paint);
+				return;
+			}
+
+			var angularGradient = fill as AngularGradient;
+			if (angularGradient != null)
+			{
+				Java.Object gradient;
+				if (!_gradientBrushes.TryGetValue( fill, out gradient ))
+				{
+					Fuse.Diagnostics.InternalError( "Unprepared AngularGradient", fill );
+					return;
+				}
+
+				var center = angularGradient.GetEffectiveCenter(ElementSize) * _pixelsPerPoint;
+				FillPathSweepGradient(SurfaceContext, path, gradient, center.X, center.Y,
+					Math.RadiansToDegrees(angularGradient.StartAngle), paint);
+				return;
+			}
+
 			var imageFill = fill as ImageFill;
 			if (imageFill != null)
 			{
@@ -275,6 +310,62 @@ namespace Fuse.Drawing
 		@}
 
 		[Foreign(Language.Java)]
+		static void FillPathRadialGradient(
+			Java.Object cp, Java.Object path,
+			Java.Object gradientStore, float centerX, float centerY, float radius,
+			Java.Object pretendPaint
+		)
+		@{
+			GraphicsSurfaceContext context = (GraphicsSurfaceContext) cp;
+
+			Paint paint = (Paint) pretendPaint;
+			if (paint == null) paint = new Paint();
+
+			LinearGradientStore store = (LinearGradientStore) gradientStore;
+
+			if (store.colors.length >= 2)
+				paint.setShader(new RadialGradient(centerX, centerY, radius, store.colors, store.stops, TileMode.CLAMP));
+			else
+				paint.setColor(store.colors.length == 1 ? store.colors[0] : 0);
+
+			Canvas canvas = context.canvas;
+			int index = canvas.save();
+			canvas.drawPath((Path) path, paint);
+			canvas.restoreToCount(index);
+		@}
+
+		[Foreign(Language.Java)]
+		static void FillPathSweepGradient(
+			Java.Object cp, Java.Object path,
+			Java.Object gradientStore, float centerX, float centerY, float startDegrees,
+			Java.Object pretendPaint
+		)
+		@{
+			GraphicsSurfaceContext context = (GraphicsSurfaceContext) cp;
+
+			Paint paint = (Paint) pretendPaint;
+			if (paint == null) paint = new Paint();
+
+			LinearGradientStore store = (LinearGradientStore) gradientStore;
+
+			if (store.colors.length >= 2)
+			{
+				SweepGradient gradient = new SweepGradient(centerX, centerY, store.colors, store.stops);
+				Matrix matrix = new Matrix();
+				matrix.setRotate(startDegrees, centerX, centerY);
+				gradient.setLocalMatrix(matrix);
+				paint.setShader(gradient);
+			}
+			else
+				paint.setColor(store.colors.length == 1 ? store.colors[0] : 0);
+
+			Canvas canvas = context.canvas;
+			int index = canvas.save();
+			canvas.drawPath((Path) path, paint);
+			canvas.restoreToCount(index);
+		@}
+
+		[Foreign(Language.Java)]
 		static void FillPathImage(Java.Object cp, Java.Object pathAsObject, Java.Object imageAsObject,
 			float originX, float originY, float tileSizeX, float tileSizeY,
 			float width, float height,
@@ -336,14 +427,17 @@ namespace Fuse.Drawing
 
 			var cgPath = (AndroidCanvasPath)path;
 
+			var dash = stroke.IsDashed ? Math.Max(stroke.DashLength, 0.001f) * _pixelsPerPoint : 0.0f;
+			var gap = stroke.IsDashed ? stroke.GapLength * _pixelsPerPoint : 0.0f;
 			var strokedPaint = CreateStrokedPaint(stroke.Width * _pixelsPerPoint,
-					(int)stroke.LineJoin, (int)stroke.LineCap, stroke.LineJoinMiterLimit);
+					(int)stroke.LineJoin, (int)stroke.LineCap, stroke.LineJoinMiterLimit,
+					dash, gap, stroke.DashOffset * _pixelsPerPoint);
 			DrawPath(cgPath.Path, stroke.Brush, FillRule.NonZero, strokedPaint);
 		}
 
 		[Foreign(Language.Java)]
 		static Java.Object CreateStrokedPaint(float width,
-			int fjoin, int fcap, float miterLimit)
+			int fjoin, int fcap, float miterLimit, float dash, float gap, float phase)
 		@{
 			//supported by test SurfaceTest.EnumChecks
 			Paint.Join[] joinMap = { Paint.Join.MITER, Paint.Join.ROUND, Paint.Join.BEVEL };
@@ -359,6 +453,9 @@ namespace Fuse.Drawing
 			paint.setStyle(Paint.Style.STROKE);
 			paint.setStrokeWidth(width);
 			paint.setFlags(Paint.ANTI_ALIAS_FLAG);
+
+			if (dash > 0 && gap > 0)
+				paint.setPathEffect(new DashPathEffect(new float[] { dash, gap }, phase));
 
 			return paint;
 		@}
@@ -381,10 +478,10 @@ namespace Fuse.Drawing
 				return;
 			}
 
-			var linearGradient = brush as LinearGradient;
-			if (linearGradient != null)
+			var gradientBrush = brush as GradientBrush;
+			if (gradientBrush != null)
 			{
-				PrepareLinearGradient(linearGradient);
+				PrepareGradient(gradientBrush);
 				return;
 			}
 
@@ -474,7 +571,7 @@ namespace Fuse.Drawing
 			be updated
 		*/
 		Dictionary<Brush, Java.Object> _gradientBrushes = new Dictionary<Brush,Java.Object>();
-		void PrepareLinearGradient(LinearGradient lg)
+		void PrepareGradient(GradientBrush lg)
 		{
 			var stops = lg.SortedStops;
 
@@ -487,6 +584,23 @@ namespace Fuse.Drawing
 				var stop = stops[i];
 				colors[i] = (int)Uno.Color.ToArgb(stop.Color);
 				offsets[i] = stop.Offset;
+			}
+
+			var radial = lg as RadialGradient;
+			if (radial != null && stops.Length > 0 && radial.StartRadius > 0 && radial.EndRadius > radial.StartRadius)
+			{
+				var ratio = radial.StartRadius / radial.EndRadius;
+				var ringColors = new int[stops.Length + 1];
+				var ringOffsets = new float[stops.Length + 1];
+				ringColors[0] = colors[0];
+				ringOffsets[0] = 0;
+				for (int i=0; i < stops.Length; ++i)
+				{
+					ringColors[i + 1] = colors[i];
+					ringOffsets[i + 1] = ratio + Math.Clamp(offsets[i], 0.0f, 1.0f) * (1 - ratio);
+				}
+				colors = ringColors;
+				offsets = ringOffsets;
 			}
 
 			_gradientBrushes[lg] = CreateLinearGradient(

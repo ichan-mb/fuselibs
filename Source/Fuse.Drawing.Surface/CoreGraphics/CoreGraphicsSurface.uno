@@ -193,10 +193,10 @@ namespace Fuse.Drawing
 			if (brush is ISolidColor)
 				return;
 
-			var linearGradient = brush as LinearGradient;
-			if (linearGradient != null)
+			var gradient = brush as GradientBrush;
+			if (gradient != null)
 			{
-				PrepareLinearGradient(linearGradient);
+				PrepareGradient(gradient);
 				return;
 			}
 
@@ -211,7 +211,8 @@ namespace Fuse.Drawing
 		}
 
 		Dictionary<Brush, IntPtr> _gradientBrushes = new Dictionary<Brush,IntPtr>();
-		void PrepareLinearGradient(LinearGradient lg)
+		Dictionary<Brush, IntPtr> _angularTables = new Dictionary<Brush,IntPtr>();
+		void PrepareGradient(GradientBrush lg)
 		{
 			var stops = lg.SortedStops;
 
@@ -229,7 +230,10 @@ namespace Fuse.Drawing
 				if (stop.Offset > 1.0f || stop.Offset < 0.0f)
 					Fuse.Diagnostics.UserWarning( "iOS/macOS does not support gradient stops outside of 0.0 to 1.0", stop.Offset );
 			}
-			_gradientBrushes[lg] = CreateLinearGradient(_context, colors, offsets, stops.Length );
+			if (lg is AngularGradient)
+				_angularTables[lg] = CreateAngularTable(colors, offsets, stops.Length);
+			else
+				_gradientBrushes[lg] = CreateLinearGradient(_context, colors, offsets, stops.Length );
 
 			CGFloatDeleteArray(colors);
 			CGFloatDeleteArray(offsets);
@@ -301,6 +305,11 @@ namespace Fuse.Drawing
 				ReleaseGradient(_context, ip);
 				_gradientBrushes.Remove(brush);
 			}
+			if (_angularTables.TryGetValue( brush, out ip ))
+			{
+				ReleaseAngularTable(ip);
+				_angularTables.Remove(brush);
+			}
 			if (_imageBrushes.TryGetValue( brush, out ip ))
 			{
 				VerifyCreated();
@@ -348,6 +357,40 @@ namespace Fuse.Drawing
 				return;
 			}
 
+			var radialGradient = fill as RadialGradient;
+			if (radialGradient != null)
+			{
+				IntPtr gradient;
+				if (!_gradientBrushes.TryGetValue( fill, out gradient ))
+				{
+					Fuse.Diagnostics.InternalError( "Unprepared RadialGradient", fill );
+					return;
+				}
+
+				var center = radialGradient.GetEffectiveCenter(ElementSize) * _pixelsPerPoint;
+				var startRadius = radialGradient.GetEffectiveStartRadius(ElementSize) * _pixelsPerPoint;
+				var endRadius = radialGradient.GetEffectiveEndRadius(ElementSize) * _pixelsPerPoint;
+				FillPathRadialGradient(_context, path, gradient, center.X, center.Y, startRadius, endRadius, eoFill);
+				return;
+			}
+
+			var angularGradient = fill as AngularGradient;
+			if (angularGradient != null)
+			{
+				IntPtr table;
+				if (!_angularTables.TryGetValue( fill, out table ))
+				{
+					Fuse.Diagnostics.InternalError( "Unprepared AngularGradient", fill );
+					return;
+				}
+
+				var center = angularGradient.GetEffectiveCenter(ElementSize) * _pixelsPerPoint;
+				var size = ElementSize * _pixelsPerPoint;
+				FillPathAngularGradient(_context, path, table, center.X, center.Y, angularGradient.StartAngle,
+					(int)Math.Ceil(size.X), (int)Math.Ceil(size.Y), eoFill);
+				return;
+			}
+
 			var imageFill = fill as ImageFill;
 			if (imageFill != null)
 			{
@@ -387,11 +430,32 @@ namespace Fuse.Drawing
 				return;
 			}
 
-			var strokedPath = CreateStrokedPath(cgPath.Path, stroke.Width * _pixelsPerPoint,
+			var source = cgPath.Path;
+			var dashed = IntPtr.Zero;
+			if (stroke.IsDashed)
+			{
+				dashed = CreateDashedPath(source,
+					Math.Max(stroke.DashLength, 0.001f) * _pixelsPerPoint,
+					stroke.GapLength * _pixelsPerPoint,
+					stroke.DashOffset * _pixelsPerPoint);
+				source = dashed;
+			}
+
+			var strokedPath = CreateStrokedPath(source, stroke.Width * _pixelsPerPoint,
 				(int)stroke.LineJoin, (int)stroke.LineCap, stroke.LineJoinMiterLimit);
 			FillPathImpl(strokedPath, stroke.Brush, FillRule.NonZero);
 			PathRelease(strokedPath);
+			if (dashed != IntPtr.Zero)
+				PathRelease(dashed);
 		}
+
+		[Foreign(Language.CPlusPlus)]
+		static IntPtr CreateDashedPath(IntPtr path, float dash, float gap, float phase)
+		@{
+			CGFloat lengths[] = { dash, gap };
+			auto res = CGPathCreateCopyByDashingPath( (CGPathRef)path, nullptr, phase, lengths, 2);
+			return (void*)res;
+		@}
 
 		[Foreign(Language.CPlusPlus)]
 		static IntPtr CreateStrokedPath(IntPtr path, float width,
@@ -443,12 +507,122 @@ namespace Fuse.Drawing
 			float sx, float sy, float ex, float ey, bool eoFill)
 		@{
 			auto ctx = (CGLib::Context*)cp;
+			ctx->SaveState();
 
 			//clip to path
 			ctx->ClipPath((CGPathRef)path, eoFill);
 
 			CGContextDrawLinearGradient(ctx->Context, (CGGradientRef)gradient, CGPoint{sx,sy}, CGPoint{ex,ey},
 				kCGGradientDrawsBeforeStartLocation | kCGGradientDrawsAfterEndLocation);
+
+			ctx->RestoreState();
+		@}
+
+		[Foreign(Language.CPlusPlus)]
+		static void FillPathRadialGradient(IntPtr cp, IntPtr path, IntPtr gradient,
+			float cx, float cy, float startRadius, float endRadius, bool eoFill)
+		@{
+			auto ctx = (CGLib::Context*)cp;
+			ctx->SaveState();
+
+			ctx->ClipPath((CGPathRef)path, eoFill);
+
+			CGContextDrawRadialGradient(ctx->Context, (CGGradientRef)gradient, CGPoint{cx,cy}, startRadius, CGPoint{cx,cy}, endRadius,
+				kCGGradientDrawsBeforeStartLocation | kCGGradientDrawsAfterEndLocation);
+
+			ctx->RestoreState();
+		@}
+
+		[Foreign(Language.CPlusPlus)]
+		static IntPtr CreateAngularTable(IntPtr colors, IntPtr stops, int count)
+		@{
+			const int size = 1024;
+			auto table = (uint32_t*)malloc(size * sizeof(uint32_t));
+			auto c = (CGFloat*)colors;
+			auto o = (CGFloat*)stops;
+			for (int i = 0; i < size; ++i)
+			{
+				CGFloat t = (CGFloat)i / (size - 1);
+				CGFloat r, g, b, a;
+				if (t <= o[0])
+				{
+					r = c[0]; g = c[1]; b = c[2]; a = c[3];
+				}
+				else if (t >= o[count - 1])
+				{
+					int k = (count - 1) * 4;
+					r = c[k]; g = c[k + 1]; b = c[k + 2]; a = c[k + 3];
+				}
+				else
+				{
+					int j = 0;
+					while (j < count - 2 && t > o[j + 1])
+						++j;
+					CGFloat span = o[j + 1] - o[j];
+					CGFloat f = span > 0 ? (t - o[j]) / span : 1;
+					int k0 = j * 4, k1 = (j + 1) * 4;
+					r = c[k0] + (c[k1] - c[k0]) * f;
+					g = c[k0 + 1] + (c[k1 + 1] - c[k0 + 1]) * f;
+					b = c[k0 + 2] + (c[k1 + 2] - c[k0 + 2]) * f;
+					a = c[k0 + 3] + (c[k1 + 3] - c[k0 + 3]) * f;
+				}
+				uint32_t pr = (uint32_t)(r * a * 255 + 0.5);
+				uint32_t pg = (uint32_t)(g * a * 255 + 0.5);
+				uint32_t pb = (uint32_t)(b * a * 255 + 0.5);
+				uint32_t pa = (uint32_t)(a * 255 + 0.5);
+				table[i] = pr | (pg << 8) | (pb << 16) | (pa << 24);
+			}
+			return table;
+		@}
+
+		[Foreign(Language.CPlusPlus)]
+		static void ReleaseAngularTable(IntPtr table)
+		@{
+			free(table);
+		@}
+
+		[Foreign(Language.CPlusPlus)]
+		static void FillPathAngularGradient(IntPtr cp, IntPtr path, IntPtr table,
+			float cx, float cy, float startAngle, int width, int height, bool eoFill)
+		@{
+			if (width <= 0 || height <= 0)
+				return;
+
+			auto ctx = (CGLib::Context*)cp;
+			auto lut = (const uint32_t*)table;
+			const int size = 1024;
+
+			auto pixels = (uint32_t*)malloc((size_t)width * height * sizeof(uint32_t));
+			const float turn = 6.2831853071795864f;
+			for (int y = 0; y < height; ++y)
+			{
+				float dy = (y + 0.5f) - cy;
+				for (int x = 0; x < width; ++x)
+				{
+					float dx = (x + 0.5f) - cx;
+					float t = (atan2f(dy, dx) - startAngle) / turn;
+					t -= floorf(t);
+					int index = (int)(t * (size - 1) + 0.5f);
+					pixels[(size_t)y * width + x] = lut[index];
+				}
+			}
+
+			CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+			CGContextRef bitmap = CGBitmapContextCreate(pixels, width, height, 8, (size_t)width * 4, space,
+				kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+			CGImageRef image = CGBitmapContextCreateImage(bitmap);
+
+			ctx->SaveState();
+			ctx->ClipPath((CGPathRef)path, eoFill);
+			CGContextTranslateCTM(ctx->Context, 0, height);
+			CGContextScaleCTM(ctx->Context, 1, -1);
+			CGContextDrawImage(ctx->Context, CGRectMake(0, 0, width, height), image);
+			ctx->RestoreState();
+
+			CGImageRelease(image);
+			CGContextRelease(bitmap);
+			CGColorSpaceRelease(space);
+			free(pixels);
 		@}
 
 		[Foreign(Language.CPlusPlus)]

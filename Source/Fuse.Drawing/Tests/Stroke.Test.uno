@@ -17,5 +17,42 @@ namespace Fuse.Drawing.Test
 				root.StepFrameJS();
 			}
 		}
+
+		[Test]
+		public void SolidByDefault()
+		{
+			var s = new Stroke();
+			Assert.IsFalse(s.IsDashed);
+			Assert.AreEqual(0, s.DashLength);
+			Assert.AreEqual(0, s.GapLength);
+			Assert.AreEqual(0, s.DashOffset);
+		}
+
+		[Test]
+		public void GapDefaultsToDashLength()
+		{
+			var s = new Stroke();
+			s.DashLength = 6;
+			Assert.IsTrue(s.IsDashed);
+			Assert.AreEqual(6, s.GapLength);
+
+			s.GapLength = 2;
+			Assert.AreEqual(2, s.GapLength);
+			Assert.IsTrue(s.IsDashed);
+
+			s.GapLength = 0;
+			Assert.IsFalse(s.IsDashed);
+		}
+
+		[Test]
+		public void DotsNeedACap()
+		{
+			var s = new Stroke();
+			s.GapLength = 5;
+			Assert.IsFalse(s.IsDashed);
+
+			s.LineCap = LineCap.Round;
+			Assert.IsTrue(s.IsDashed);
+		}
 	}
 }

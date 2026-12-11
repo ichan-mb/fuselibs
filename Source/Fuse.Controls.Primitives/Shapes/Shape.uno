@@ -297,6 +297,46 @@ namespace Fuse.Controls
 			set { DefaultStroke.Alignment = value; }
 		}
 
+		/**
+			Sets the length of the dashes of the stroke for the shape, in points. See @Stroke.DashLength.
+		*/
+		public float StrokeDashLength
+		{
+			get { return HasStrokes ? DefaultStroke.DashLength : 0; }
+			set { DefaultStroke.DashLength = value; }
+		}
+
+		/**
+			Sets the length of the gaps of the stroke for the shape, in points. See @Stroke.GapLength.
+		*/
+		public float StrokeGapLength
+		{
+			get { return HasStrokes ? DefaultStroke.GapLength : 0; }
+			set { DefaultStroke.GapLength = value; }
+		}
+
+		/**
+			Sets how far into the dash pattern the stroke for the shape starts, in points. See @Stroke.DashOffset.
+		*/
+		public float StrokeDashOffset
+		{
+			get { return HasStrokes ? DefaultStroke.DashOffset : 0; }
+			set { DefaultStroke.DashOffset = value; }
+		}
+
+		internal bool HasDashedStroke
+		{
+			get
+			{
+				if (_strokes == null)
+					return false;
+				for (int i = 0; i < _strokes.Count; ++i)
+					if (_strokes[i].IsDashed)
+						return true;
+				return false;
+			}
+		}
+
 		void OnStrokeAdded(Stroke s)
 		{
 			// When style is reset s is null (this should never happen anymore)
