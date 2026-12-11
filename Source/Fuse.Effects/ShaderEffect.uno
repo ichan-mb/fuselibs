@@ -4,6 +4,8 @@ using Uno.Graphics;
 using Uno.UX;
 using OpenGL;
 using Fuse.Controls.Native;
+using Fuse.Input;
+using Fuse.Internal;
 
 namespace Fuse.Effects
 {
@@ -11,10 +13,55 @@ namespace Fuse.Effects
 		@examples Docs/ShaderEffect/Examples.md
 		@remarks Docs/ShaderEffect/Remarks.md
 	*/
-	public sealed class ShaderEffect : BasicEffect
+	public sealed class ShaderEffect : BasicEffect, IImageContainerOwner
 	{
+		readonly ImageContainer _container;
+
 		public ShaderEffect() : base(EffectType.Composition)
 		{
+			_container = new ImageContainer(this);
+			_container.StretchMode = Fuse.Elements.StretchMode.Fill;
+		}
+
+		void IImageContainerOwner.OnSourceChanged() { OnRenderingChanged(); }
+		void IImageContainerOwner.OnParamChanged() { OnRenderingChanged(); }
+		void IImageContainerOwner.OnSizingChanged() { OnRenderingChanged(); }
+
+		/** An image the shader can read as `uTexture1`, loaded from a bundled file. */
+		[UXContent]
+		public FileSource File
+		{
+			get { return _container.File; }
+			set { _container.File = value; }
+		}
+
+		/** The address of an image the shader can read as `uTexture1`. */
+		public string Url
+		{
+			get { return _container.Url; }
+			set { _container.Url = value; }
+		}
+
+		readonly RootableList<ShaderUniform> _uniforms = new RootableList<ShaderUniform>();
+		/** Named values for the shader, each one a @ShaderFloat or a @ShaderVector. */
+		[UXContent]
+		public IList<ShaderUniform> Uniforms { get { return _uniforms; } }
+
+		void OnUniformAdded(ShaderUniform uniform)
+		{
+			uniform.Changed += OnUniformChanged;
+			OnRenderingChanged();
+		}
+
+		void OnUniformRemoved(ShaderUniform uniform)
+		{
+			uniform.Changed -= OnUniformChanged;
+			OnRenderingChanged();
+		}
+
+		void OnUniformChanged()
+		{
+			OnRenderingChanged();
 		}
 
 		string _fragment;
@@ -30,6 +77,7 @@ namespace Fuse.Effects
 					_fragment = value;
 					_programDirty = true;
 					_failed = false;
+					UpdatePointerSubscription();
 					OnRenderingChanged();
 				}
 			}
@@ -107,11 +155,62 @@ namespace Fuse.Effects
 		protected override void OnRooted()
 		{
 			base.OnRooted();
+			_container.IsRooted = true;
+			_uniforms.RootSubscribe(OnUniformAdded, OnUniformRemoved);
 			UpdateSubscription();
+			UpdatePointerSubscription();
+		}
+
+		bool _pointerSubscribed;
+		bool _pointerDown;
+		float2 _pointerLocal;
+
+		void UpdatePointerSubscription()
+		{
+			var want = Element != null && _fragment != null && _fragment.Contains("uPointer");
+			if (want == _pointerSubscribed)
+				return;
+			_pointerSubscribed = want;
+			if (want)
+			{
+				Pointer.Pressed.AddHandler(Element, OnPointerPressed);
+				Pointer.Moved.AddHandler(Element, OnPointerMoved);
+				Pointer.Released.AddHandler(Element, OnPointerReleased);
+			}
+			else
+			{
+				_pointerDown = false;
+				Pointer.Pressed.RemoveHandler(Element, OnPointerPressed);
+				Pointer.Moved.RemoveHandler(Element, OnPointerMoved);
+				Pointer.Released.RemoveHandler(Element, OnPointerReleased);
+			}
+		}
+
+		void OnPointerPressed(object sender, PointerPressedArgs args)
+		{
+			_pointerDown = true;
+			_pointerLocal = Element.WindowToLocal(args.WindowPoint);
+			OnRenderingChanged();
+		}
+
+		void OnPointerMoved(object sender, PointerMovedArgs args)
+		{
+			_pointerLocal = Element.WindowToLocal(args.WindowPoint);
+			OnRenderingChanged();
+		}
+
+		void OnPointerReleased(object sender, PointerReleasedArgs args)
+		{
+			_pointerDown = false;
+			_pointerLocal = Element.WindowToLocal(args.WindowPoint);
+			OnRenderingChanged();
 		}
 
 		protected override void OnUnrooted()
 		{
+			UpdatePointerSubscriptionOff();
+			_uniforms.RootUnsubscribe();
+			_container.IsRooted = false;
 			if (_subscribed)
 			{
 				_subscribed = false;
@@ -119,6 +218,17 @@ namespace Fuse.Effects
 			}
 			DisposeGraphics();
 			base.OnUnrooted();
+		}
+
+		void UpdatePointerSubscriptionOff()
+		{
+			if (!_pointerSubscribed)
+				return;
+			_pointerSubscribed = false;
+			_pointerDown = false;
+			Pointer.Pressed.RemoveHandler(Element, OnPointerPressed);
+			Pointer.Moved.RemoveHandler(Element, OnPointerMoved);
+			Pointer.Released.RemoveHandler(Element, OnPointerReleased);
 		}
 
 		bool _programDirty = true;
@@ -163,7 +273,10 @@ namespace Fuse.Effects
 			"uniform vec2 uSize;\n" +
 			"uniform float uTime;\n" +
 			"uniform vec4 uParam;\n" +
-			"varying vec2 vUV;\n";
+			"uniform sampler2D uTexture1;\n" +
+			"uniform vec3 uPointer;\n" +
+			"varying vec2 vUV;\n" +
+			"vec4 sampleImage(vec2 uv) { return texture2D(uTexture1, vec2(uv.x, 1.0 - uv.y)); }\n";
 
 		const string FragmentSuffix =
 			"\nvoid main() { gl_FragColor = effect(vUV); }\n";
@@ -273,10 +386,35 @@ namespace Fuse.Effects
 				GL.TexParameter(GLTextureTarget.Texture2D, GLTextureParameterName.WrapT, GLTextureParameterValue.ClampToEdge);
 				GL.Uniform1(GL.GetUniformLocation(handle, "uTexture"), 0);
 
+				var pointer = (_pointerLocal - elementRect.Minimum) / elementRect.Size;
+				GL.Uniform3(GL.GetUniformLocation(handle, "uPointer"), float3(pointer.X, 1.0f - pointer.Y, _pointerDown ? 1.0f : 0.0f));
+
+				var extra = _container.GetTexture();
+				if (extra != null)
+				{
+					GL.ActiveTexture(GLTextureUnit.Texture1);
+					GL.BindTexture(GLTextureTarget.Texture2D, extra.GLTextureHandle);
+					GL.TexParameter(GLTextureTarget.Texture2D, GLTextureParameterName.MinFilter, GLTextureParameterValue.Linear);
+					GL.TexParameter(GLTextureTarget.Texture2D, GLTextureParameterName.MagFilter, GLTextureParameterValue.Linear);
+					GL.TexParameter(GLTextureTarget.Texture2D, GLTextureParameterName.WrapS, GLTextureParameterValue.ClampToEdge);
+					GL.TexParameter(GLTextureTarget.Texture2D, GLTextureParameterName.WrapT, GLTextureParameterValue.ClampToEdge);
+					GL.Uniform1(GL.GetUniformLocation(handle, "uTexture1"), 1);
+					GL.ActiveTexture(GLTextureUnit.Texture0);
+				}
+
+				for (int i = 0; i < _uniforms.Count; i++)
+					_uniforms[i].Apply(handle);
+
 				GL.DrawArrays(GLPrimitiveType.Triangles, 0, 6);
 
 				GL.DisableVertexAttribArray(pos);
 				GL.BindTexture(GLTextureTarget.Texture2D, GLTextureHandle.Zero);
+				if (extra != null)
+				{
+					GL.ActiveTexture(GLTextureUnit.Texture1);
+					GL.BindTexture(GLTextureTarget.Texture2D, GLTextureHandle.Zero);
+					GL.ActiveTexture(GLTextureUnit.Texture0);
+				}
 
 				FramebufferPool.Release(original);
 			}

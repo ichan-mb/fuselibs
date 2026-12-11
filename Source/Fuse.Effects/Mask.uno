@@ -76,6 +76,11 @@ namespace Fuse.Effects
 			}
 		}
 
+		public override string NativeUnsupportedHint
+		{
+			get { return File == null ? "In native views Mask needs a bundled File: set File, or put the element inside a <GraphicsView> to use Source or Url" : null; }
+		}
+
 		public override bool ApplyNative(INativeEffectTarget target)
 		{
 			var file = File;

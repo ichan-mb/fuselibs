@@ -431,6 +431,52 @@ namespace Fuse.Effects.Test
 		}
 
 		[Test]
+		public void ShaderEffectUniforms()
+		{
+			var host = new NativeEffectsRenderer();
+			var r = new Rectangle();
+			var shader = new ShaderEffect();
+			var amount = new ShaderFloat();
+			amount.UniformName = "uAmount";
+			var tint = new ShaderVector();
+			tint.UniformName = "uTint";
+			shader.Uniforms.Add(amount);
+			shader.Uniforms.Add(tint);
+			shader.Fragment = "uniform float uAmount; uniform vec4 uTint; vec4 effect(vec2 uv) { return uTint * uAmount; }";
+			r.Children.Add(shader);
+			host.Children.Add(r);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				Assert.AreEqual(2, shader.Uniforms.Count);
+				amount.Value = 0.5f;
+				tint.Value = float4(1, 0, 0, 1);
+				Assert.AreEqual(0.5f, amount.Value);
+				Assert.AreEqual(float4(1, 0, 0, 1), tint.Value);
+				Assert.AreEqual("uAmount", amount.UniformName);
+			}
+		}
+
+		[Test]
+		public void MaskWithoutFileExplainsNative()
+		{
+			var host = new NativeEffectsRenderer();
+			var r = new Rectangle();
+			r.Children.Add(new Mask());
+			host.Children.Add(r);
+
+			using (var dg = new RecordDiagnosticGuard())
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				dg.DequeueAll();
+				r.ApplyNativeEffects(new RecordingEffectTarget());
+				var d = dg.DequeueAll();
+				Assert.AreEqual(1, d.Count);
+				Assert.IsTrue(d[0].Message.Contains("bundled File"));
+			}
+		}
+
+		[Test]
 		public void ElevationLevel()
 		{
 			var host = new NativeEffectsRenderer();

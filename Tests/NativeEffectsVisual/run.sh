@@ -40,8 +40,17 @@ android)
 	$adb install -r "$apk" > /dev/null
 	$adb shell am force-stop "com.apps.$package"
 	$adb shell monkey -p "com.apps.$package" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
-	sleep 8
-	$adb exec-out screencap -p > "$out/android-$device.png"
+	prev=""
+	for i in $(seq 1 20); do
+		sleep 3
+		$adb exec-out screencap -p > "$out/android-$device.png"
+		cur=$(python3 -c "
+from PIL import Image
+im = Image.open('$out/android-$device.png').convert('RGB').resize((135, 303))
+print(len(set(im.getdata())) > 200, hash(im.tobytes()))")
+		[ "$cur" = "$prev" ] && case "$cur" in True*) break ;; esac
+		prev=$cur
+	done
 	$adb shell am force-stop "com.apps.$package"
 	actual="$out/android-$device.png"
 	golden="$here/goldens/android-$device.png"

@@ -32,6 +32,7 @@
     "EffectHelpers.Blur.uno:source",
     "Halftone.uno:source",
     "Mask.uno:source",
-    "ShaderEffect.uno:source"
+    "ShaderEffect.uno:source",
+    "ShaderUniform.uno:source"
   ]
 }
