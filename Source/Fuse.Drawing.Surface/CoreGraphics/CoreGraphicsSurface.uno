@@ -386,7 +386,8 @@ namespace Fuse.Drawing
 				var center = radialGradient.GetEffectiveCenter(ElementSize) * _pixelsPerPoint;
 				var startRadius = radialGradient.GetEffectiveStartRadius(ElementSize) * _pixelsPerPoint;
 				var endRadius = radialGradient.GetEffectiveEndRadius(ElementSize) * _pixelsPerPoint;
-				FillPathRadialGradient(_context, path, gradient, center.X, center.Y, startRadius, endRadius, eoFill);
+				var radialSize = ElementSize * _pixelsPerPoint;
+				FillPathRadialGradient(_context, path, gradient, center.X, center.Y, startRadius, endRadius, radialSize.X, radialSize.Y, eoFill);
 				return;
 			}
 
@@ -692,15 +693,41 @@ namespace Fuse.Drawing
 
 		[Foreign(Language.CPlusPlus)]
 		static void FillPathRadialGradient(IntPtr cp, IntPtr path, IntPtr gradient,
-			float cx, float cy, float startRadius, float endRadius, bool eoFill)
+			float cx, float cy, float startRadius, float endRadius, float width, float height, bool eoFill)
 		@{
 			auto ctx = (CGLib::Context*)cp;
 			ctx->SaveState();
 
 			ctx->ClipPath((CGPathRef)path, eoFill);
 
-			CGContextDrawRadialGradient(ctx->Context, (CGGradientRef)gradient, CGPoint{cx,cy}, startRadius, CGPoint{cx,cy}, endRadius,
-				kCGGradientDrawsBeforeStartLocation | kCGGradientDrawsAfterEndLocation);
+			const CGGradientDrawingOptions options = kCGGradientDrawsBeforeStartLocation | kCGGradientDrawsAfterEndLocation;
+			const float cap = 160;
+			float longest = fmaxf(width, height);
+			if (longest <= cap || width < 1 || height < 1)
+			{
+				CGContextDrawRadialGradient(ctx->Context, (CGGradientRef)gradient, CGPoint{cx,cy}, startRadius, CGPoint{cx,cy}, endRadius, options);
+			}
+			else
+			{
+				float s = cap / longest;
+				int w = (int)ceilf(width * s), h = (int)ceilf(height * s);
+				CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+				CGContextRef bitmap = CGBitmapContextCreate(nullptr, w, h, 8, 0, space,
+					kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+				CGContextTranslateCTM(bitmap, 0, h);
+				CGContextScaleCTM(bitmap, s, -s);
+				CGContextDrawRadialGradient(bitmap, (CGGradientRef)gradient, CGPoint{cx,cy}, startRadius, CGPoint{cx,cy}, endRadius, options);
+				CGImageRef image = CGBitmapContextCreateImage(bitmap);
+
+				CGContextSetInterpolationQuality(ctx->Context, kCGInterpolationHigh);
+				CGContextTranslateCTM(ctx->Context, 0, height);
+				CGContextScaleCTM(ctx->Context, 1, -1);
+				CGContextDrawImage(ctx->Context, CGRectMake(0, 0, width, height), image);
+
+				CGImageRelease(image);
+				CGContextRelease(bitmap);
+				CGColorSpaceRelease(space);
+			}
 
 			ctx->RestoreState();
 		@}
@@ -791,28 +818,34 @@ namespace Fuse.Drawing
 			auto lut = (const uint32_t*)table;
 			const int size = 1024;
 
-			auto pixels = (uint32_t*)malloc((size_t)width * height * sizeof(uint32_t));
+			const float cap = 384;
+			float scale = fminf(1.0f, cap / fmaxf((float)width, (float)height));
+			int w = (int)ceilf(width * scale), h = (int)ceilf(height * scale);
+			float rcx = cx * scale, rcy = cy * scale;
+
+			auto pixels = (uint32_t*)malloc((size_t)w * h * sizeof(uint32_t));
 			const float turn = 6.2831853071795864f;
-			for (int y = 0; y < height; ++y)
+			for (int y = 0; y < h; ++y)
 			{
-				float dy = (y + 0.5f) - cy;
-				for (int x = 0; x < width; ++x)
+				float dy = (y + 0.5f) - rcy;
+				for (int x = 0; x < w; ++x)
 				{
-					float dx = (x + 0.5f) - cx;
+					float dx = (x + 0.5f) - rcx;
 					float t = (atan2f(dy, dx) - startAngle) / turn;
 					t -= floorf(t);
 					int index = (int)(t * (size - 1) + 0.5f);
-					pixels[(size_t)y * width + x] = lut[index];
+					pixels[(size_t)y * w + x] = lut[index];
 				}
 			}
 
 			CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-			CGContextRef bitmap = CGBitmapContextCreate(pixels, width, height, 8, (size_t)width * 4, space,
+			CGContextRef bitmap = CGBitmapContextCreate(pixels, w, h, 8, (size_t)w * 4, space,
 				kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
 			CGImageRef image = CGBitmapContextCreateImage(bitmap);
 
 			ctx->SaveState();
 			ctx->ClipPath((CGPathRef)path, eoFill);
+			CGContextSetInterpolationQuality(ctx->Context, kCGInterpolationHigh);
 			CGContextTranslateCTM(ctx->Context, 0, height);
 			CGContextScaleCTM(ctx->Context, 1, -1);
 			CGContextDrawImage(ctx->Context, CGRectMake(0, 0, width, height), image);

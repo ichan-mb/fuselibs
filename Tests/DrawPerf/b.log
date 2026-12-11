@@ -1,0 +1,12 @@
+Uno 3.0.0-beta.12 (dev-build) macOS 26.4.1 arm64 b298371
+Copyright © 2018-2024 Fuse Open
+
+Configuring  0.97 s
+Compiling syntax tree  1.04 s
+Generating code and data  2.82 s
+Building ios-sim app (debug)
+ld: warning: ignoring duplicate libraries: '-lobjc'
+ld: warning: ignoring duplicate libraries: '-lobjc'
+> 10.72 s
+
+Build completed in 15.55 seconds
