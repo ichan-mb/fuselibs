@@ -63,9 +63,18 @@ namespace Fuse.Leaks.Test
 			readonly int _waitForAtMost;
 			readonly int _cycles;
 
+			RecordDiagnosticGuard _guard;
+
+			void CollectDiagnostics()
+			{
+				foreach (var d in _guard.DequeueAll())
+					Diagnostics.Add(d.ToString());
+			}
+
 			public void All()
 			{
 				var diagnostics = new RecordDiagnosticGuard();
+				_guard = diagnostics;
 				try
 				{
 					_parent = new Panel();
@@ -78,6 +87,7 @@ namespace Fuse.Leaks.Test
 						InPool(TwoFrames);
 						if (_waitForAtMost >= 0)
 							WaitForJavaScriptThread();
+						InPool(CollectDiagnostics);
 						Kept = LeakCounter.Alive;
 					}
 					_parent = null;
@@ -85,8 +95,7 @@ namespace Fuse.Leaks.Test
 				}
 				finally
 				{
-					foreach (var d in diagnostics.DequeueAll())
-						Diagnostics.Add(d.ToString());
+					CollectDiagnostics();
 					diagnostics.Dispose();
 				}
 			}
