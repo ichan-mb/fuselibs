@@ -29,6 +29,10 @@ PAGES = {
         "squircle_fill", "squircle_stroke", "squircle_mixed",
         "edges_basic", "edges_round", "edges_smooth",
     ]),
+    3: (3, [
+        "line", "polyline", "polygon",
+        "ring", "ring_slice", "pie",
+    ]),
 }
 
 MIN_OVERLAP_FOR = {
@@ -43,6 +47,10 @@ MIN_OVERLAP_FOR = {
     "edges_basic": 0.90,
     "edges_round": 0.90,
     "edges_smooth": 0.90,
+    "line": 0.90,
+    "polyline": 0.90,
+    "ring_slice": 0.90,
+    "pie": 0.90,
 }
 
 SHADED_CELLS = {"radial", "angular", "gradient_stroke"}

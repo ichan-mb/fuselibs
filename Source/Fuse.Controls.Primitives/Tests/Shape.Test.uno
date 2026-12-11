@@ -64,6 +64,51 @@ namespace Fuse.Controls.Primitives.Test
 		}
 
 		[Test]
+		public void LineDefaultsToAHorizontalRule()
+		{
+			var l = new Line();
+			Assert.AreEqual(float2(0, 0.5f), l.StartPoint);
+			Assert.AreEqual(float2(1, 0.5f), l.EndPoint);
+		}
+
+		[Test]
+		public void RingDefaults()
+		{
+			var r = new Ring();
+			Assert.AreEqual(0.6f, r.InnerRadius);
+			r.InnerRadius = 0;
+			Assert.AreEqual(0, r.InnerRadius);
+		}
+
+		[Test]
+		public void PointListsAreParsed()
+		{
+			using (var diagnostics = new RecordDiagnosticGuard())
+			{
+				var p = new Polygon();
+				p.Points = "0,0 1,0; 0.5 1";
+				Assert.AreEqual("0,0 1,0; 0.5 1", p.Points);
+
+				var l = new Polyline();
+				l.Points = "  0,1\n0.5,0 \t 1,1 ";
+				Assert.AreEqual(0, diagnostics.DequeueAll().Count);
+			}
+		}
+
+		[Test]
+		public void BadPointListsReportAnError()
+		{
+			using (var diagnostics = new RecordDiagnosticGuard())
+			{
+				new Polygon().Points = "0,0 1,x 2";
+				Assert.AreEqual(1, diagnostics.DequeueAll().Count);
+
+				new Polyline().Points = "0,0 1,1 2";
+				Assert.AreEqual(1, diagnostics.DequeueAll().Count);
+			}
+		}
+
+		[Test]
 		public void NullStoke()
 		{
 			var s = new Rectangle();
