@@ -1,0 +1,90 @@
+import sys
+from PIL import Image
+
+ROWS = 9
+COLS = 3
+TOP = 0.045
+BOTTOM = 0.93
+MIN_OVERLAP = 0.94
+BACKGROUND = (232, 232, 232)
+DISTANCE = 40
+CELL_MARGIN = 8
+
+NAMES = [
+    "stack_margin", "stack_horizontal", "grid_mixed",
+    "dock", "wrap", "minmax",
+    "offset_anchor", "transforms", "clip",
+    "visibility", "nested_padding", "image_stretch",
+    "text_wrap", "rotated_group", "opacity",
+    "corner_stroke", "circle_ellipse", "relative_size",
+    "grid_span", "zorder", "scroll",
+    "stroke_r0", "stroke_r12", "stroke_ellipse",
+    "text_box", "textview", "stroke_plain",
+]
+
+GLYPH_CELLS = {"text_wrap": "dark", "textview": "dark"}
+PLATFORM_SKIP = {"ios": {"text_box"}, "android": set()}
+
+
+def mask(image):
+    px = image.load()
+    w, h = image.size
+    return [[1 if max(abs(px[x, y][i] - BACKGROUND[i]) for i in range(3)) > DISTANCE else 0
+             for x in range(w)] for y in range(h)]
+
+
+def dark(image, box):
+    px = image.load()
+    count = 0
+    for y in range(box[1], box[3]):
+        for x in range(box[0], box[2]):
+            if max(px[x, y]) < 90:
+                count += 1
+    return count
+
+
+def main():
+    platform, native_path, graphics_path = sys.argv[1:4]
+    native = Image.open(native_path).convert("RGB")
+    graphics = Image.open(graphics_path).convert("RGB")
+    if native.size != graphics.size:
+        print("size differs: %s %s" % (native.size, graphics.size))
+        sys.exit(1)
+    w, h = native.size
+    m1 = mask(native)
+    m2 = mask(graphics)
+    top = int(h * TOP)
+    bottom = int(h * BOTTOM)
+    row_h = (bottom - top) // ROWS
+    cell_w = w // COLS
+    failed = []
+    for index, name in enumerate(NAMES):
+        r, c = divmod(index, COLS)
+        box = (c * cell_w + CELL_MARGIN, top + r * row_h + 4, (c + 1) * cell_w - CELL_MARGIN, top + (r + 1) * row_h - 4)
+        if name in GLYPH_CELLS:
+            a = dark(native, box)
+            b = dark(graphics, box)
+            ratio = a / float(b) if b else 0
+            ok = 0.3 <= ratio <= 3
+            print("%-16s glyph pixels native %d graphics %d %s" % (name, a, b, "ok" if ok else "FAIL"))
+        else:
+            inter = union = 0
+            for y in range(box[1], box[3]):
+                a = m1[y]
+                b = m2[y]
+                for x in range(box[0], box[2]):
+                    inter += a[x] & b[x]
+                    union += a[x] | b[x]
+            overlap = inter / float(union) if union else 1.0
+            skipped = name in PLATFORM_SKIP.get(platform, set())
+            ok = overlap >= MIN_OVERLAP or skipped
+            print("%-16s overlap %.2f %s" % (name, overlap, "ok" if ok else "FAIL") + (" (skipped on this platform)" if skipped else ""))
+        if not ok:
+            failed.append(name)
+    if failed:
+        print("FAILED: " + ", ".join(failed))
+        sys.exit(1)
+    print("OK")
+
+
+main()
