@@ -15,27 +15,28 @@ cd "$here"
 
 capture() {
 	variant=$1
-	"$here/build.sh" "$variant"
+	page=$2
+	"$here/build.sh" "$variant" "$page"
 	case "$platform" in
 	ios)
 		export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
-		uno build ios-sim > "$out/build-ios-$variant.log" 2>&1 || { tail -20 "$out/build-ios-$variant.log"; exit 2; }
+		uno build ios-sim > "$out/build-ios-$variant$page.log" 2>&1 || { tail -20 "$out/build-ios-$variant$page.log"; exit 2; }
 		app=$(find "$here/build/debug/ios-sim/build/Release-iphonesimulator" -maxdepth 1 -name "*.app" | head -1)
 		xcrun simctl terminate booted com.apps.layoutparity 2>/dev/null || true
 		xcrun simctl install booted "$app"
 		xcrun simctl launch booted com.apps.layoutparity > /dev/null
 		sleep 8
-		xcrun simctl io booted screenshot "$out/ios-$variant.png" > /dev/null 2>&1
+		xcrun simctl io booted screenshot "$out/ios-$variant$page.png" > /dev/null 2>&1
 		xcrun simctl terminate booted com.apps.layoutparity 2>/dev/null || true
 		;;
 	android)
 		adb=${ADB:-adb}
-		uno build android > "$out/build-android-$variant.log" 2>&1 || { tail -20 "$out/build-android-$variant.log"; exit 2; }
+		uno build android > "$out/build-android-$variant$page.log" 2>&1 || { tail -20 "$out/build-android-$variant$page.log"; exit 2; }
 		$adb install -r "$here/build/debug/android/LayoutParity.apk" > /dev/null
 		$adb shell am force-stop com.apps.layoutparity
 		$adb shell monkey -p com.apps.layoutparity -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 		sleep 10
-		$adb exec-out screencap -p > "$out/android-$variant.png"
+		$adb exec-out screencap -p > "$out/android-$variant$page.png"
 		$adb shell am force-stop com.apps.layoutparity
 		;;
 	*)
@@ -45,6 +46,10 @@ capture() {
 	esac
 }
 
-capture native
-capture graphics
-python3 "$here/compare.py" "$platform" "$out/$platform-native.png" "$out/$platform-graphics.png"
+status=0
+for page in 1 2; do
+	capture native $page
+	capture graphics $page
+	python3 "$here/compare.py" "$platform" "$page" "$out/$platform-native$page.png" "$out/$platform-graphics$page.png" || status=1
+done
+exit $status

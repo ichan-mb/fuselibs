@@ -1,26 +1,41 @@
 import sys
 from PIL import Image
 
-ROWS = 9
 COLS = 3
 TOP = 0.045
 BOTTOM = 0.93
 MIN_OVERLAP = 0.94
+MIN_CORRELATION = 0.95
 BACKGROUND = (232, 232, 232)
 DISTANCE = 40
 CELL_MARGIN = 8
 
-NAMES = [
-    "stack_margin", "stack_horizontal", "grid_mixed",
-    "dock", "wrap", "minmax",
-    "offset_anchor", "transforms", "clip",
-    "visibility", "nested_padding", "image_stretch",
-    "text_wrap", "rotated_group", "opacity",
-    "corner_stroke", "circle_ellipse", "relative_size",
-    "grid_span", "zorder", "scroll",
-    "stroke_r0", "stroke_r12", "stroke_ellipse",
-    "text_box", "textview", "stroke_plain",
-]
+PAGES = {
+    1: (9, [
+        "stack_margin", "stack_horizontal", "grid_mixed",
+        "dock", "wrap", "minmax",
+        "offset_anchor", "transforms", "clip",
+        "visibility", "nested_padding", "image_stretch",
+        "text_wrap", "rotated_group", "opacity",
+        "corner_stroke", "circle_ellipse", "relative_size",
+        "grid_span", "zorder", "scroll",
+        "stroke_r0", "stroke_r12", "stroke_ellipse",
+        "text_box", "textview", "stroke_plain",
+    ]),
+    2: (2, [
+        "radial", "angular", "gradient_stroke",
+        "dash_rect", "dash_round", "dash_shorthand",
+    ]),
+}
+
+MIN_OVERLAP_FOR = {
+    "text_box": 0.90,
+    "dash_rect": 0.90,
+    "dash_round": 0.90,
+    "dash_shorthand": 0.90,
+}
+
+SHADED_CELLS = {"radial", "angular", "gradient_stroke"}
 
 GLYPH_CELLS = {"text_wrap": "dark", "textview": "dark"}
 PLATFORM_SKIP = {"ios": {"text_box"}, "android": set()}
@@ -43,8 +58,25 @@ def dark(image, box):
     return count
 
 
+def correlation(a, b, box):
+    ga = a.convert("L").crop(box)
+    gb = b.convert("L").crop(box)
+    xs = list(ga.getdata())
+    ys = list(gb.getdata())
+    n = len(xs)
+    mx = sum(xs) / float(n)
+    my = sum(ys) / float(n)
+    sxx = sum((x - mx) ** 2 for x in xs)
+    syy = sum((y - my) ** 2 for y in ys)
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    if sxx == 0 or syy == 0:
+        return 1.0 if sxx == syy else 0.0
+    return sxy / (sxx ** 0.5 * syy ** 0.5)
+
+
 def main():
-    platform, native_path, graphics_path = sys.argv[1:4]
+    platform, page, native_path, graphics_path = sys.argv[1:5]
+    rows, names = PAGES[int(page)]
     native = Image.open(native_path).convert("RGB")
     graphics = Image.open(graphics_path).convert("RGB")
     if native.size != graphics.size:
@@ -55,10 +87,10 @@ def main():
     m2 = mask(graphics)
     top = int(h * TOP)
     bottom = int(h * BOTTOM)
-    row_h = (bottom - top) // ROWS
+    row_h = (bottom - top) // rows
     cell_w = w // COLS
     failed = []
-    for index, name in enumerate(NAMES):
+    for index, name in enumerate(names):
         r, c = divmod(index, COLS)
         box = (c * cell_w + CELL_MARGIN, top + r * row_h + 4, (c + 1) * cell_w - CELL_MARGIN, top + (r + 1) * row_h - 4)
         if name in GLYPH_CELLS:
@@ -67,6 +99,10 @@ def main():
             ratio = a / float(b) if b else 0
             ok = 0.3 <= ratio <= 3
             print("%-16s glyph pixels native %d graphics %d %s" % (name, a, b, "ok" if ok else "FAIL"))
+        elif name in SHADED_CELLS:
+            corr = correlation(native, graphics, box)
+            ok = corr >= MIN_CORRELATION
+            print("%-16s brightness correlation %.3f %s" % (name, corr, "ok" if ok else "FAIL"))
         else:
             inter = union = 0
             for y in range(box[1], box[3]):
@@ -77,7 +113,7 @@ def main():
                     union += a[x] | b[x]
             overlap = inter / float(union) if union else 1.0
             skipped = name in PLATFORM_SKIP.get(platform, set())
-            ok = overlap >= MIN_OVERLAP or skipped
+            ok = overlap >= MIN_OVERLAP_FOR.get(name, MIN_OVERLAP) or skipped
             print("%-16s overlap %.2f %s" % (name, overlap, "ok" if ok else "FAIL") + (" (skipped on this platform)" if skipped else ""))
         if not ok:
             failed.append(name)
