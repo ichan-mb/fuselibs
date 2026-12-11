@@ -208,7 +208,7 @@ namespace Fuse.Controls
 
 			For more information on what notations Color supports, check out [this subpage](articles:ux-markup/literals#colors).
 
-			@default Black
+			@default Transparent
 		*/
 		public float4 Color
 		{
