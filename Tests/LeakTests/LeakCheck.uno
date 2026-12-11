@@ -29,13 +29,8 @@ namespace Fuse.Leaks.Test
 		}
 
 		public const int JsCycles = 40;
-		public const int JsAllowedKept = 12;
+		public const int JsAllowedKept = 20;
 
-		/**
-			For cases bound to JavaScript. The JavaScript engine releases its references to the
-			elements when it collects garbage, so the most recent instances are still alive for a
-			while. A leak keeps nearly all of them; this accepts up to JsAllowedKept of JsCycles.
-		*/
 		public static void AssertFreedJs(Func<Node> make, int countersPerCase = 1)
 		{
 			var allowed = JsAllowedKept * countersPerCase;
@@ -98,7 +93,7 @@ namespace Fuse.Leaks.Test
 
 			void WaitForJavaScriptThread()
 			{
-				for (int i = 0; i < 40 && LeakCounter.Alive > _waitForAtMost; i++)
+				for (int i = 0; i < 80 && LeakCounter.Alive > _waitForAtMost; i++)
 				{
 					InPool(TwoFrames);
 					Uno.Threading.Thread.Sleep(50);

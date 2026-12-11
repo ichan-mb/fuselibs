@@ -66,6 +66,7 @@ namespace Fuse.Reactive
 			SetDataContext(null);
 
 			DisposeModuleInstance();
+			Fuse.Scripting.JavaScript.JSGarbageCollector.Request();
 
 			if(--_javaScriptCounter <= 0)
 			{

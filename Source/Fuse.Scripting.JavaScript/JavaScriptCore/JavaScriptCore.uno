@@ -374,6 +374,11 @@ namespace Fuse.Scripting.JavaScriptCore
 			::JSGlobalContextRelease((::JSGlobalContextRef)*$$);
 		@}
 
+		public void CollectGarbage()
+		@{
+			::JSGarbageCollect(*$$);
+		@}
+
 		public JSObjectRef GlobalObject
 		{
 			get

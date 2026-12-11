@@ -131,6 +131,15 @@ namespace Fuse.Scripting.V8
 			}
 		}
 
+		internal override void CollectGarbage()
+		{
+			if defined(CPlusPlus)
+			{
+				if (!IsDisposed)
+					Simple.Context.CollectGarbage(_context);
+			}
+		}
+
 		public override void Dispose()
 		{
 			_errorHandler = null;

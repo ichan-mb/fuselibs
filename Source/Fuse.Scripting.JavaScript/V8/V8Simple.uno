@@ -140,6 +140,7 @@ namespace Fuse.Scripting.V8.Simple
 		@}
 		public static extern JSValue EvaluateCreate(JSContext context, JSString fileName, JSString code, out JSScriptException error) @{ return ::JSContextEvaluateCreate($0, $1, $2, $3); @}
 		public static extern JSObject CopyGlobalObject(JSContext context) @{ return ::JSContextCopyGlobalObject($0); @}
+		public static extern(CPlusPlus) void CollectGarbage(JSContext context) @{ ::JSContextCollectGarbage($0); @}
 		public static extern string GetV8Version() @{ return ::uString::Ansi(::GetV8Version()); @}
 	}
 

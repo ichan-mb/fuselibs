@@ -494,11 +494,7 @@ namespace Fuse.Leaks.Test
 
 		[Test]
 		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
-		public void SweepTextInputBound()
-		{
-			if defined(!ANDROID)
-				LeakCheck.AssertFreedJs(NewSweepTextInputBound);
-		}
+		public void SweepTextInputBound() { LeakCheck.AssertFreedJs(NewSweepTextInputBound); }
 		static Node NewSweepTextInputBound() { return new UX.Leaks.TextInputBound(); }
 
 		[Test]

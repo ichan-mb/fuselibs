@@ -32,6 +32,8 @@ namespace Fuse.Scripting.JavaScript
 
 		protected JSContext() : base () {}
 
+		internal virtual void CollectGarbage() {}
+
 		internal static JSContext Create()
 		{
 			JSContext result;

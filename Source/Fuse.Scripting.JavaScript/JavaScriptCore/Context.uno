@@ -83,6 +83,12 @@ namespace Fuse.Scripting.JavaScriptCore
 			Dispose();
 		}
 
+		internal override void CollectGarbage()
+		{
+			if (!_disposed)
+				_context.CollectGarbage();
+		}
+
 		// We can't throw Uno exceptions across the JSC library boundary,
 		// so we use this to keep track of how deep into the VM we are
 		// (e.g. because of Uno->JS->Uno->JS callbacks etc) and rethrow

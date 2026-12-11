@@ -141,6 +141,7 @@ DllPublic JSValue* CDecl JSContextEvaluateCreate(JSContext* context, JSString* f
 /// [DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSContextCopyGlobalObject")]
 /// public static extern JSObject CopyGlobalObject(JSContext context);
 DllPublic JSObject* CDecl JSContextCopyGlobalObject(JSContext* context);
+DllPublic void CDecl JSContextCollectGarbage(JSContext* context);
 /// [DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetV8Version")]
 /// public static extern IntPtr GetV8VersionPtr();
 /// public static string GetV8Version() { return Marshal.PtrToStringAnsi(GetV8VersionPtr()); }

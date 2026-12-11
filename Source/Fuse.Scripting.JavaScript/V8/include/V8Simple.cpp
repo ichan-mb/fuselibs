@@ -511,6 +511,12 @@ DllPublic JSObject* CDecl JSContextCopyGlobalObject(JSContext* context)
 	return new JSObject(context->Isolate, context->LocalHandle()->Global());
 }
 
+DllPublic void CDecl JSContextCollectGarbage(JSContext* context)
+{
+	V8Scope scope(context);
+	context->Isolate->LowMemoryNotification();
+}
+
 DllPublic const char* CDecl GetV8Version() { return v8::V8::GetVersion(); }
 
 // -------------------------------------------------------------------------
