@@ -5,7 +5,7 @@ using Uno.Compiler.ExportTargetInterop;
 namespace Fuse.Controls.Native.Android
 {
 	extern(!Android) public class TextView { }
-	extern(Android) public class TextView : LeafView, ITextView
+	extern(Android) public class TextView : LeafView, ITextView, ITextStyle
 	{
 		public TextView(Java.Object handle) : base(handle) { }
 
@@ -89,7 +89,117 @@ namespace Fuse.Controls.Native.Android
 		[Foreign(Language.Java)]
 		static Java.Object Create()
 		@{
-			return new android.widget.TextView(com.fuse.Activity.getRootActivity());
+			return new com.fuse.android.views.StrokedTextView(com.fuse.Activity.getRootActivity());
+		@}
+
+		void ITextStyle.SetStroke(float4 color, float width)
+		{
+			SetStroke(Handle, (int)Color.ToArgb(color), width * _density);
+		}
+
+		void ITextStyle.SetFill(Fuse.Drawing.Brush brush, float2 size, float pixelsPerPoint)
+		{
+			_density = pixelsPerPoint;
+			if (brush == null)
+			{
+				SetFillShader(Handle, 0, null, null, 0, 0, 0, 0, 0);
+				return;
+			}
+
+			var gradient = brush as Fuse.Drawing.GradientBrush;
+			if (gradient == null)
+			{
+				var solid = brush as Fuse.Drawing.ISolidColor;
+				if (solid != null)
+					TextColor = solid.Color;
+				else
+					Fuse.Diagnostics.UserError( "Text can only be filled with a color or a gradient", brush );
+				SetFillShader(Handle, 0, null, null, 0, 0, 0, 0, 0);
+				return;
+			}
+
+			var stops = gradient.SortedStops;
+			if (stops.Length < 2)
+			{
+				if (stops.Length == 1)
+					TextColor = stops[0].Color;
+				SetFillShader(Handle, 0, null, null, 0, 0, 0, 0, 0);
+				return;
+			}
+
+			var colors = new int[stops.Length];
+			var offsets = new float[stops.Length];
+			for (int i = 0; i < stops.Length; ++i)
+			{
+				colors[i] = (int)Color.ToArgb(stops[i].Color);
+				offsets[i] = Math.Clamp(stops[i].Offset, 0.0f, 1.0f);
+			}
+
+			var linear = brush as Fuse.Drawing.LinearGradient;
+			var radial = brush as Fuse.Drawing.RadialGradient;
+			var angular = brush as Fuse.Drawing.AngularGradient;
+			if (linear != null)
+			{
+				var ends = linear.GetEffectiveEndPoints(size) * pixelsPerPoint;
+				SetFillShader(Handle, 1, colors, offsets, ends[0], ends[1], ends[2], ends[3], 0);
+			}
+			else if (radial != null)
+			{
+				var center = radial.GetEffectiveCenter(size) * pixelsPerPoint;
+				var endRadius = radial.GetEffectiveEndRadius(size) * pixelsPerPoint;
+				var startRadius = radial.GetEffectiveStartRadius(size) * pixelsPerPoint;
+				if (startRadius > 0 && endRadius > startRadius)
+				{
+					var ratio = startRadius / endRadius;
+					var ringColors = new int[stops.Length + 1];
+					var ringOffsets = new float[stops.Length + 1];
+					ringColors[0] = colors[0];
+					for (int i = 0; i < stops.Length; ++i)
+					{
+						ringColors[i + 1] = colors[i];
+						ringOffsets[i + 1] = ratio + offsets[i] * (1 - ratio);
+					}
+					colors = ringColors;
+					offsets = ringOffsets;
+				}
+				SetFillShader(Handle, 2, colors, offsets, center.X, center.Y, endRadius, 0, 0);
+			}
+			else if (angular != null)
+			{
+				var center = angular.GetEffectiveCenter(size) * pixelsPerPoint;
+				SetFillShader(Handle, 3, colors, offsets, center.X, center.Y, 0, 0,
+					Math.RadiansToDegrees(angular.StartAngle));
+			}
+		}
+
+		float _density = 1;
+
+		[Foreign(Language.Java)]
+		static void SetStroke(Java.Object handle, int color, float widthInPixels)
+		@{
+			if (handle instanceof com.fuse.android.views.StrokedTextView)
+				((com.fuse.android.views.StrokedTextView)handle).setStroke(color, widthInPixels);
+		@}
+
+		[Foreign(Language.Java)]
+		static void SetFillShader(Java.Object handle, int kind, int[] colors, float[] stops,
+			float a, float b, float c, float d, float startDegrees)
+		@{
+			android.graphics.Shader shader = null;
+			if (kind == 1)
+				shader = new android.graphics.LinearGradient(a, b, c, d, colors.copyArray(), stops.copyArray(), android.graphics.Shader.TileMode.CLAMP);
+			else if (kind == 2)
+				shader = new android.graphics.RadialGradient(a, b, Math.max(c, 0.0001f), colors.copyArray(), stops.copyArray(), android.graphics.Shader.TileMode.CLAMP);
+			else if (kind == 3)
+			{
+				android.graphics.SweepGradient sweep = new android.graphics.SweepGradient(a, b, colors.copyArray(), stops.copyArray());
+				android.graphics.Matrix matrix = new android.graphics.Matrix();
+				matrix.setRotate(startDegrees, a, b);
+				sweep.setLocalMatrix(matrix);
+				shader = sweep;
+			}
+			if (handle instanceof com.fuse.android.views.StrokedTextView)
+				((com.fuse.android.views.StrokedTextView)handle).setFillShader(shader);
 		@}
 
 		[Foreign(Language.Java)]

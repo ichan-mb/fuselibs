@@ -1,3 +1,11 @@
+using Uno;
+using Uno.Collections;
+using Uno.UX;
+
+using Fuse.Drawing;
+using Fuse.Elements;
+using Fuse.Controls.Native;
+
 
 namespace Fuse.Controls
 {
@@ -14,6 +22,135 @@ namespace Fuse.Controls
 	*/
 	public class Text: TextControl, Fuse.Controls.Native.INativeEffectShape
 	{
+		static Selector _strokeColorName = "StrokeColor";
+		float4 _strokeColor = float4(0, 0, 0, 1);
+
+		/**
+			The color of the outline of the text. See @StrokeWidth.
+
+			@default #000
+		*/
+		public float4 StrokeColor
+		{
+			get { return _strokeColor; }
+			set
+			{
+				if (_strokeColor != value)
+				{
+					_strokeColor = value;
+					OnPropertyChanged(_strokeColorName);
+					PushTextStyle();
+				}
+			}
+		}
+
+		static Selector _strokeWidthName = "StrokeWidth";
+		float _strokeWidth;
+
+		/**
+			The width of the outline of the text, in points. The default is `0`, no outline.
+
+			The outline is centered on the edge of the letters and drawn over the fill, so half of it is inside the letters.
+
+			```xml
+			<Text Value="Outline" FontSize="48" Color="#fff" StrokeColor="#1e3a8a" StrokeWidth="4" />
+			```
+
+			Outlines and gradient fills are drawn by native text views. Text inside a @GraphicsView is drawn without them,
+			and a warning is shown.
+		*/
+		public float StrokeWidth
+		{
+			get { return _strokeWidth; }
+			set
+			{
+				if (_strokeWidth != value)
+				{
+					_strokeWidth = value;
+					OnPropertyChanged(_strokeWidthName);
+					PushTextStyle();
+				}
+			}
+		}
+
+		Brush _fill;
+
+		/**
+			Fills the text with a brush, for example a gradient, instead of a plain `Color`.
+
+			In UX, put the brush inside a @TextFill. A brush written directly inside a @Text would become its background.
+
+			```xml
+			<Text Value="Gradient" FontSize="48">
+				<TextFill>
+					<LinearGradient StartPoint="0,0" EndPoint="1,0">
+						<GradientStop Offset="0" Color="#f43f5e" />
+						<GradientStop Offset="1" Color="#3b82f6" />
+					</LinearGradient>
+				</TextFill>
+			</Text>
+			```
+
+			The brush is sized to the text element, so a gradient spans the whole element, not only the letters.
+			It can be a color or a @LinearGradient, @RadialGradient or @AngularGradient. Changes to the stops after the text
+			is shown are not picked up; set `Fill` again to refresh.
+		*/
+		public Brush Fill
+		{
+			get { return _fill; }
+			set
+			{
+				if (_fill != value)
+				{
+					_fill = value;
+					OnPropertyChanged("Fill");
+					PushTextStyle();
+				}
+			}
+		}
+
+		protected override void OnRooted()
+		{
+			base.OnRooted();
+			Placed += OnTextPlaced;
+		}
+
+		protected override void OnUnrooted()
+		{
+			Placed -= OnTextPlaced;
+			base.OnUnrooted();
+		}
+
+		void OnTextPlaced(object sender, PlacedArgs args)
+		{
+			PushTextStyle();
+		}
+
+		protected override void PushPropertiesToNativeView()
+		{
+			base.PushPropertiesToNativeView();
+			PushTextStyle();
+		}
+
+		bool _graphicsWarning;
+		void PushTextStyle()
+		{
+			if (!IsRootingCompleted)
+				return;
+
+			var style = NativeView as ITextStyle;
+			if (style != null)
+			{
+				style.SetStroke(StrokeColor, StrokeWidth);
+				style.SetFill(Fill, ActualSize, Viewport.PixelsPerPoint);
+			}
+			else if ((StrokeWidth > 0 || Fill != null) && !_graphicsWarning)
+			{
+				_graphicsWarning = true;
+				Fuse.Diagnostics.UserWarning( "Text outlines and fills are only drawn by native text views, not in a GraphicsView", this );
+			}
+		}
+
 		float4 Fuse.Controls.Native.INativeEffectShape.NativeCornerRadius { get { return float4(0); } }
 		float[] Fuse.Controls.Native.INativeEffectShape.NativeOutline { get { return null; } }
 		bool Fuse.Controls.Native.INativeEffectShape.NativeOutlineFromText { get { return true; } }
@@ -52,6 +189,57 @@ namespace Fuse.Controls
 		{
 			get { return InternalLoadAsync; }
 			set { InternalLoadAsync = value; }
+		}
+	}
+
+	/**
+		Fills the @Text it is in with a brush, for example a gradient. See @Text.Fill.
+
+		```xml
+		<Text Value="Sunset" FontSize="48">
+			<TextFill>
+				<LinearGradient AngleDegrees="90">
+					<GradientStop Offset="0" Color="#fde047" />
+					<GradientStop Offset="1" Color="#f97316" />
+				</LinearGradient>
+			</TextFill>
+		</Text>
+		```
+	*/
+	public sealed class TextFill: Behavior
+	{
+		/** The brush to fill the text with. */
+		[UXContent]
+		public Brush Brush
+		{
+			get { return _brush; }
+			set
+			{
+				_brush = value;
+				Apply();
+			}
+		}
+		Brush _brush;
+
+		protected override void OnRooted()
+		{
+			base.OnRooted();
+			Apply();
+		}
+
+		protected override void OnUnrooted()
+		{
+			var text = Parent as Text;
+			if (text != null && text.Fill == _brush)
+				text.Fill = null;
+			base.OnUnrooted();
+		}
+
+		void Apply()
+		{
+			var text = Parent as Text;
+			if (text != null)
+				text.Fill = _brush;
 		}
 	}
 }

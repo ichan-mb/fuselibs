@@ -1,6 +1,6 @@
 <App Background="#F6F1EA">
 	<ClientPanel>
-		<Grid ColumnCount="3" RowCount="14" Margin="6">
+		<Grid ColumnCount="3" RowCount="15" Margin="6">
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow_spread --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa" Spread="0.5"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow_color --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="14" Distance="9" Angle="45" Color="#ff0000cc"/></Rectangle></Panel>
@@ -43,6 +43,9 @@
 			<Panel Height="60" Background="#00aaff"><!-- gv_default --><GraphicsView><Rectangle Width="44" Height="44" Color="#ffffff" Alignment="Center"/></GraphicsView></Panel>
 			<Panel Height="60" Background="#00aaff"><!-- gv_clear --><GraphicsView Color="#0000"><Rectangle Width="44" Height="44" Color="#ffffff" Alignment="Center"/></GraphicsView></Panel>
 			<Panel Height="60" Background="#00aaff"><!-- gv_translucent --><GraphicsView Color="#44ff0066"><Rectangle Width="44" Height="44" Color="#ffffff" Alignment="Center"/></GraphicsView></Panel>
+			<Panel Height="60" Background="#F6F1EA"><!-- text_outline --><Text Value="Outline" FontSize="30" Color="#ffffff" StrokeColor="#1e3a8a" StrokeWidth="3" Alignment="Center"/></Panel>
+			<Panel Height="60" Background="#F6F1EA"><!-- text_gradient --><Text Value="Gradient" FontSize="30" Alignment="Center"><TextFill><LinearGradient StartPoint="0,0" EndPoint="1,0"><GradientStop Offset="0" Color="#f43f5e"/><GradientStop Offset="1" Color="#3b82f6"/></LinearGradient></TextFill></Text></Panel>
+			<Panel Height="60" Background="#F6F1EA"><!-- text_both --><Text Value="Both" FontSize="30" StrokeColor="#111827" StrokeWidth="1.5" Alignment="Center"><TextFill><AngularGradient><GradientStop Offset="0" Color="#facc15"/><GradientStop Offset="0.5" Color="#22c55e"/><GradientStop Offset="1" Color="#facc15"/></AngularGradient></TextFill></Text></Panel>
 		</Grid>
 	</ClientPanel>
 </App>
