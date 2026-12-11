@@ -18,10 +18,14 @@ app=$(find "$dir/build/test/ios-sim" -name "*.app" -maxdepth 8 -type d | head -1
 bundle=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$app/Info.plist")
 xcrun simctl install booted "$app"
 xcrun simctl launch --console-pty booted "$bundle" > "$OUT/t-$tag.log" 2>&1 & pid=$!
-last=0
-for _ in $(seq 1 120); do
-	n=$(tr -d '\r' < "$OUT/t-$tag.log" | grep -c "unotests://")
-	[ "$n" -gt 0 ] && [ "$n" -eq "$last" ] && break
+last=0; same=0
+for _ in $(seq 1 400); do
+	n=$(wc -l < "$OUT/t-$tag.log")
+	if [ "$n" -gt 0 ] && [ "$n" -eq "$last" ]; then
+		same=$((same + 1)); [ "$same" -ge 3 ] && break
+	else
+		same=0
+	fi
 	last=$n; sleep 4
 done
 kill $pid 2>/dev/null

@@ -385,5 +385,191 @@ namespace Fuse.Leaks.Test
 		[Test]
 		public void InnerShadowImageEffect() { LeakCheck.AssertFreed(NewInnerShadowImageEffect); }
 		static Node NewInnerShadowImageEffect() { return new UX.Leaks.InnerShadowImageEffect(); }
+		
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepEachCount() { LeakCheck.AssertFreed(NewSweepEachCount); }
+		static Node NewSweepEachCount() { return new UX.Leaks.EachCount(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepEachItems() { LeakCheck.AssertFreedJs(NewSweepEachItems, 4); }
+		static Node NewSweepEachItems() { return new UX.Leaks.EachItems(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepEachChurn() { LeakCheck.AssertFreedJs(NewSweepEachChurn, 4); }
+		static Node NewSweepEachChurn() { return new UX.Leaks.EachChurn(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepMatchCase() { LeakCheck.AssertFreedJs(NewSweepMatchCase, 2); }
+		static Node NewSweepMatchCase() { return new UX.Leaks.MatchCase(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepSwitchTrue() { LeakCheck.AssertFreed(NewSweepSwitchTrue); }
+		static Node NewSweepSwitchTrue() { return new UX.Leaks.SwitchTrue(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepWithData() { LeakCheck.AssertFreedJs(NewSweepWithData, 3); }
+		static Node NewSweepWithData() { return new UX.Leaks.WithData(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepDeferredPanel() { LeakCheck.AssertFreed(NewSweepDeferredPanel); }
+		static Node NewSweepDeferredPanel() { return new UX.Leaks.DeferredPanel(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepInstanceTemplate() { LeakCheck.AssertFreed(NewSweepInstanceTemplate, 2); }
+		static Node NewSweepInstanceTemplate() { return new UX.Leaks.InstanceTemplate(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepWhileStringCount() { LeakCheck.AssertFreedJs(NewSweepWhileStringCount); }
+		static Node NewSweepWhileStringCount() { return new UX.Leaks.WhileStringCount(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepWhileMisc() { LeakCheck.AssertFreed(NewSweepWhileMisc); }
+		static Node NewSweepWhileMisc() { return new UX.Leaks.WhileMisc(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepGradientFill() { LeakCheck.AssertFreed(NewSweepGradientFill); }
+		static Node NewSweepGradientFill() { return new UX.Leaks.GradientFill(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepImageFillRect() { LeakCheck.AssertFreed(NewSweepImageFillRect); }
+		static Node NewSweepImageFillRect() { return new UX.Leaks.ImageFillRect(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepShapesMany() { LeakCheck.AssertFreed(NewSweepShapesMany); }
+		static Node NewSweepShapesMany() { return new UX.Leaks.ShapesMany(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepLayoutPanels() { LeakCheck.AssertFreed(NewSweepLayoutPanels); }
+		static Node NewSweepLayoutPanels() { return new UX.Leaks.LayoutPanels(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepAnimators() { LeakCheck.AssertFreed(NewSweepAnimators); }
+		static Node NewSweepAnimators() { return new UX.Leaks.Animators(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepAttractorPanel() { LeakCheck.AssertFreed(NewSweepAttractorPanel); }
+		static Node NewSweepAttractorPanel() { return new UX.Leaks.AttractorPanel(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepStatesPanel() { LeakCheck.AssertFreed(NewSweepStatesPanel); }
+		static Node NewSweepStatesPanel() { return new UX.Leaks.StatesPanel(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepClassProps() { LeakCheck.AssertFreed(NewSweepClassProps); }
+		static Node NewSweepClassProps() { return new UX.Leaks.ClassProps(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepExprBindings() { LeakCheck.AssertFreedJs(NewSweepExprBindings); }
+		static Node NewSweepExprBindings() { return new UX.Leaks.ExprBindings(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepTextStyles() { LeakCheck.AssertFreed(NewSweepTextStyles); }
+		static Node NewSweepTextStyles() { return new UX.Leaks.TextStyles(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepControlsMisc() { LeakCheck.AssertFreed(NewSweepControlsMisc); }
+		static Node NewSweepControlsMisc() { return new UX.Leaks.ControlsMisc(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepTextInputBound()
+		{
+			if defined(!ANDROID)
+				LeakCheck.AssertFreedJs(NewSweepTextInputBound);
 		}
+		static Node NewSweepTextInputBound() { return new UX.Leaks.TextInputBound(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepScrollEach() { LeakCheck.AssertFreedJs(NewSweepScrollEach, 6); }
+		static Node NewSweepScrollEach() { return new UX.Leaks.ScrollEach(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepUserEventPair() { LeakCheck.AssertFreed(NewSweepUserEventPair); }
+		static Node NewSweepUserEventPair() { return new UX.Leaks.UserEventPair(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepTimelineBound() { LeakCheck.AssertFreed(NewSweepTimelineBound); }
+		static Node NewSweepTimelineBound() { return new UX.Leaks.TimelineBound(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepShadowedPanel() { LeakCheck.AssertFreed(NewSweepShadowedPanel); }
+		static Node NewSweepShadowedPanel() { return new UX.Leaks.ShadowedPanel(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepClipAndLayers() { LeakCheck.AssertFreed(NewSweepClipAndLayers); }
+		static Node NewSweepClipAndLayers() { return new UX.Leaks.ClipAndLayers(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepImageUrlBound() { LeakCheck.AssertFreedJs(NewSweepImageUrlBound); }
+		static Node NewSweepImageUrlBound() { return new UX.Leaks.ImageUrlBound(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepToggleSwitchPair() { LeakCheck.AssertFreed(NewSweepToggleSwitchPair); }
+		static Node NewSweepToggleSwitchPair() { return new UX.Leaks.ToggleSwitchPair(); }
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+
+
+
+
+
+
+
+	}
 }
