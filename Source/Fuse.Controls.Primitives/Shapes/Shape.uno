@@ -192,6 +192,7 @@ namespace Fuse.Controls
 				InvalidateVisual();
 				if (property == _widthName || property == _offsetName)
 					InvalidateRenderBounds();
+				EnsureSurface();
 			}
 			else base.OnPropertyChanged(sender, property);
 
@@ -364,6 +365,18 @@ namespace Fuse.Controls
 			}
 		}
 
+		internal void EnsureSurface()
+		{
+			if (_surface != null || !IsRootingCompleted || !NeedSurface)
+				return;
+			_surface = SurfaceManager.FindOrCreate(this);
+			if (_surface != null)
+			{
+				OnSurfaceRooted();
+				InvalidateSurfacePath();
+			}
+		}
+
 		void OnStrokeAdded(Stroke s)
 		{
 			// When style is reset s is null (this should never happen anymore)
@@ -380,6 +393,7 @@ namespace Fuse.Controls
 
 			InvalidateRenderBounds();
 			UpdateNativeShape();
+			EnsureSurface();
 		}
 
 		void OnStrokeRemoved(Stroke s)

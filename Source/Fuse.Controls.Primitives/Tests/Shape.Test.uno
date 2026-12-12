@@ -29,6 +29,31 @@ namespace Fuse.Controls.Primitives.Test
 		}
 
 		[Test]
+		public void SolidStrokeBecomesDashedAfterRooting()
+		{
+			var r = new Rectangle();
+			r.StrokeWidth = 2;
+			using (var root = TestRootPanel.CreateWithChild(r))
+			{
+				Assert.IsFalse(r.HasSurface);
+				r.StrokeDashLength = 4;
+				Assert.IsTrue(r.HasSurface);
+			}
+		}
+
+		[Test]
+		public void SquircleCornersAfterRootingNeedSurface()
+		{
+			var r = new Rectangle();
+			using (var root = TestRootPanel.CreateWithChild(r))
+			{
+				Assert.IsFalse(r.HasSurface);
+				r.CornerSmoothing = 0.6f;
+				Assert.IsTrue(r.HasSurface);
+			}
+		}
+
+		[Test]
 		public void StrokeShorthandsReachTheStroke()
 		{
 			var r = new Rectangle();

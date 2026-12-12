@@ -79,6 +79,7 @@ namespace Fuse.Controls
 				{
 					_cornerSmoothing = value;
 					OnPropertyChanged(_cornerSmoothingName);
+					EnsureSurface();
 					InvalidateSurfacePath();
 				}
 			}

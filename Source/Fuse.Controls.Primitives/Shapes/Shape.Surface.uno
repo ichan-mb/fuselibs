@@ -76,6 +76,8 @@ namespace Fuse.Controls
 			return result;
 		}
 
+		internal bool HasSurface { get { return _surface != null; } }
+
 		virtual protected bool NeedSurface { get { return true; } }
 
 		bool _surfacePathDirty;
