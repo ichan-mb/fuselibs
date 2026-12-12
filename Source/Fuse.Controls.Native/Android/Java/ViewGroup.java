@@ -107,17 +107,20 @@ public class ViewGroup extends android.widget.FrameLayout {
 
 	private static final java.util.WeakHashMap<android.view.View, android.view.View.OnLayoutChangeListener> _halftoneListeners = new java.util.WeakHashMap<android.view.View, android.view.View.OnLayoutChangeListener>();
 
-	public static int setRenderEffects(final android.view.View view, final float blurSigma, final float[] halftone) {
+	public static int setRenderEffects(android.view.View view, final float blurSigma, final float[] halftone) {
 		android.view.View.OnLayoutChangeListener previous = _halftoneListeners.remove(view);
 		if (previous != null)
 			view.removeOnLayoutChangeListener(previous);
 		if (halftone != null) {
+			final java.lang.ref.WeakReference<android.view.View> viewRef = new java.lang.ref.WeakReference<android.view.View>(view);
 			android.view.View.OnLayoutChangeListener listener = new android.view.View.OnLayoutChangeListener() {
 				public void onLayoutChange(android.view.View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
 					if (r - l != or - ol || b - t != ob - ot)
 						v.post(new Runnable() {
 							public void run() {
-								applyRenderEffects(view, blurSigma, halftone);
+								android.view.View target = viewRef.get();
+								if (target != null)
+									applyRenderEffects(target, blurSigma, halftone);
 							}
 						});
 				}
