@@ -25,8 +25,24 @@ namespace Fuse.Drawing
 		@experimental
 		@advanced
 	*/
+	public enum PathOperation
+	{
+		Union,
+		Subtract,
+		Intersect,
+		Exclude,
+	}
+
 	abstract public class Surface : IDisposable
 	{
+		/**
+			Combines two paths into a new one, which has to be disposed as well. `Subtract` removes `b` from `a`. Returns `null` if the surface cannot do this.
+		*/
+		public virtual SurfacePath CombinePaths( SurfacePath a, SurfacePath b, PathOperation operation )
+		{
+			return null;
+		}
+
 		internal object Owner;
 		internal Surface()
 		{

@@ -65,6 +65,35 @@ namespace Fuse.Controls.Primitives.Test
 		}
 
 		[Test]
+		public void RectangleGeometryIgnoresTheEffectOutline()
+		{
+			var r = new Rectangle();
+			r.Width = 100;
+			r.Height = 50;
+			using (var root = TestRootPanel.CreateWithChild(r))
+			{
+				Assert.IsTrue(r.GetOutlineSegments() == null);
+				var geometry = r.GetGeometrySegments();
+				Assert.AreEqual(float2(0, 0), geometry[0].To);
+				Assert.AreEqual(LineSegmentType.Close, geometry[geometry.Count - 1].Type);
+			}
+		}
+
+		[Test]
+		public void BooleanShapeUsesASurface()
+		{
+			var shape = new BooleanShape();
+			shape.Operation = ShapeOperation.Subtract;
+			shape.Children.Add(new Rectangle());
+			shape.Children.Add(new Circle());
+			using (var root = TestRootPanel.CreateWithChild(shape))
+			{
+				Assert.IsTrue(shape.HasSurface);
+				Assert.AreEqual(ShapeOperation.Subtract, shape.Operation);
+			}
+		}
+
+		[Test]
 		public void CircularCornersHaveNoOutline()
 		{
 			var r = new Rectangle();

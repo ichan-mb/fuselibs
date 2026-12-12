@@ -142,6 +142,42 @@ namespace Fuse.Drawing
 			return prevPoint;
 		}
 
+		public override SurfacePath CombinePaths( SurfacePath a, SurfacePath b, PathOperation operation )
+		{
+			var first = a as CoreGraphicsSurfacePath;
+			var second = b as CoreGraphicsSurfacePath;
+			if (first == null || second == null)
+				return null;
+			var result = CombineImpl(first.Path, second.Path, (int)operation);
+			if (result == IntPtr.Zero)
+				return null;
+			return new CoreGraphicsSurfacePath{ Path = result, FillRule = FillRule.EvenOdd };
+		}
+
+		[Foreign(Language.CPlusPlus)]
+		static IntPtr CombineImpl( IntPtr a, IntPtr b, int operation )
+		@{
+			if (@available(iOS 16.0, macOS 13.0, *))
+			{
+				CGPathRef first = (CGPathRef)a;
+				CGPathRef second = (CGPathRef)b;
+				CGPathRef result = nullptr;
+				switch (operation)
+				{
+					case 0: result = CGPathCreateCopyByUnioningPath(first, second, false); break;
+					case 1: result = CGPathCreateCopyBySubtractingPath(first, second, false); break;
+					case 2: result = CGPathCreateCopyByIntersectingPath(first, second, false); break;
+					case 3: result = CGPathCreateCopyBySymmetricDifferenceOfPath(first, second, false); break;
+				}
+				if (result == nullptr)
+					return nullptr;
+				CGMutablePathRef mutablePath = CGPathCreateMutableCopy(result);
+				CGPathRelease(result);
+				return (void*)mutablePath;
+			}
+			return nullptr;
+		@}
+
 		public override void DisposePath( SurfacePath path )
 		{
 			var cgPath = path as CoreGraphicsSurfacePath;

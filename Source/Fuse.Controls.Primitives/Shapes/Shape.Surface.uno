@@ -8,6 +8,7 @@ namespace Fuse.Controls
 	public abstract partial class Shape : Fuse.Controls.Native.INativeEffectShape
 	{
 		internal virtual IList<LineSegment> GetOutlineSegments() { return null; }
+		internal virtual IList<LineSegment> GetGeometrySegments() { return GetOutlineSegments(); }
 		internal virtual SurfacePath CreateStrokeSurfacePath(Surface surface, float delta, StrokeEdges edges) { return null; }
 		internal override bool NativeOutlineDependsOnSize { get { return true; } }
 		internal virtual float4 NativeCornerRadiusValue { get { return float4(0); } }
@@ -108,11 +109,19 @@ namespace Fuse.Controls
 
 			This should be used even in non-surface mode. It will invalidate the visual.
 		*/
+		internal void InvalidateCombinedPath()
+		{
+			InvalidateSurfacePath();
+		}
+
 		protected virtual void InvalidateSurfacePath()
 		{
 			_surfacePathDirty = true;
 			InvalidateVisual();
 			NativeOutlineChanged();
+			var combined = Parent as BooleanShape;
+			if (combined != null)
+				combined.InvalidateCombinedPath();
 		}
 
 		void IDrawObjectWatcherFeedback.Changed(object obj)

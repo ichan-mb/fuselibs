@@ -12,6 +12,11 @@ namespace Fuse.Controls
 			get { return VisualContext != VisualContext.Graphics || HasSurfaceOnlyStroke || CornerSmoothing > 0 || HasCornerRadiusY; }
 		}
 
+		internal override IList<LineSegment> GetGeometrySegments()
+		{
+			return CreateRectangleSegments(0);
+		}
+
 		internal override IList<LineSegment> GetOutlineSegments()
 		{
 			return HasCornerRadiusY ? CreateRectangleSegments(0) : null;

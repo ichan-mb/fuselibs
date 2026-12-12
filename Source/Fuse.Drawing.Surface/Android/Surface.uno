@@ -733,6 +733,33 @@ namespace Fuse.Drawing
 			);
 		}
 
+		public override SurfacePath CombinePaths( SurfacePath a, SurfacePath b, PathOperation operation )
+		{
+			var first = a as AndroidCanvasPath;
+			var second = b as AndroidCanvasPath;
+			if (first == null || second == null)
+				return null;
+			var result = CombineImpl(first.Path, second.Path, (int)operation);
+			if (result == null)
+				return null;
+			return new AndroidCanvasPath{ Path = result, FillRule = FillRule.EvenOdd };
+		}
+
+		[Foreign(Language.Java)]
+		static Java.Object CombineImpl( Java.Object a, Java.Object b, int operation )
+		@{
+			android.graphics.Path result = new android.graphics.Path((android.graphics.Path)a);
+			android.graphics.Path.Op[] ops = new android.graphics.Path.Op[] {
+				android.graphics.Path.Op.UNION,
+				android.graphics.Path.Op.DIFFERENCE,
+				android.graphics.Path.Op.INTERSECT,
+				android.graphics.Path.Op.XOR
+			};
+			if (!result.op((android.graphics.Path)b, ops[operation]))
+				return null;
+			return result;
+		@}
+
 		public override void DisposePath( SurfacePath path )
 		{
 			var cgPath = (AndroidCanvasPath)path;
