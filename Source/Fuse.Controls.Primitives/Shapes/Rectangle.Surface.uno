@@ -12,6 +12,23 @@ namespace Fuse.Controls
 			get { return VisualContext != VisualContext.Graphics || HasSurfaceOnlyStroke || CornerSmoothing > 0 || HasCornerRadiusY; }
 		}
 
+		internal override bool TryGetSimpleFill(out float4 color, out float cornerRadius)
+		{
+			color = float4(0);
+			cornerRadius = 0;
+			if (HasStrokes || HasCornerRadiusY || CornerSmoothing > 0 || !HasFills || Fills.Count != 1)
+				return false;
+			var solid = Fills[0] as ISolidColor;
+			if (solid == null)
+				return false;
+			var r = ConstrainedCornerRadius;
+			if (r.X != r.Y || r.X != r.Z || r.X != r.W)
+				return false;
+			color = solid.Color;
+			cornerRadius = r.X;
+			return true;
+		}
+
 		internal override IList<LineSegment> GetGeometrySegments()
 		{
 			return CreateRectangleSegments(0);

@@ -193,4 +193,12 @@ namespace Fuse.Drawing
 		float2 ElementSize { get; }
 	}
 
+	/**
+		Implemented by drawables that can be shown by a plain native layer (background colour and corner radius) instead of a drawn bitmap.
+	*/
+	public interface ISimpleFillDrawable
+	{
+		bool TryGetSimpleFill(out float4 color, out float cornerRadius);
+	}
+
 }

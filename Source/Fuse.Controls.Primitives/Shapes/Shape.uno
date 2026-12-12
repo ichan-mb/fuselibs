@@ -48,7 +48,7 @@ namespace Fuse.Controls
 
 		It is undefined what happens if the different ways of specifying a stroke are combined.
 	*/
-	public abstract partial class Shape : LayoutControl, ISurfaceDrawable, IPropertyListener,
+	public abstract partial class Shape : LayoutControl, ISurfaceDrawable, ISimpleFillDrawable, IPropertyListener,
 		IDrawObjectWatcherFeedback
 	{
 		/**
@@ -495,7 +495,14 @@ namespace Fuse.Controls
 
 			_surface = NeedSurface ? SurfaceManager.FindOrCreate(this) : SurfaceManager.Find(this);
 			if (_surface != null)
+			{
 				OnSurfaceRooted();
+				if defined(iOS)
+				{
+					if (ViewHandle != null)
+						ViewHandle.Invalidate();
+				}
+			}
 		}
 
 		protected override void OnUnrooted()

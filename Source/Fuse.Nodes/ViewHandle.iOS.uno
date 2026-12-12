@@ -618,8 +618,13 @@ namespace Fuse.Controls.Native
 				[parent sendSubviewToBack:view];
 		@}
 
+		public virtual void Invalidate()
+		{
+			InvalidateNative();
+		}
+
 		[Foreign(Language.ObjC)]
-		public void Invalidate()
+		protected void InvalidateNative()
 		@{
 			if (@{Fuse.Controls.Native.ViewHandle:of(_this).NeedsInvalidation})
 			{

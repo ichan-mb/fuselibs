@@ -177,7 +177,7 @@ namespace Fuse.Controls
 				_surface.Unprepare(b);
 		}
 
-		void ISurfaceDrawable.Draw(Surface surface)
+		void SyncWatcher()
 		{
 			Watcher.Reset();
 			//TODO: convert to indexed loop, also other places in Shape
@@ -192,6 +192,30 @@ namespace Fuse.Controls
 					Watcher.Add(stroke);
 			}
 			Watcher.Sync();
+		}
+
+		internal virtual bool TryGetSimpleFill(out float4 color, out float cornerRadius)
+		{
+			color = float4(0);
+			cornerRadius = 0;
+			return false;
+		}
+
+		bool ISimpleFillDrawable.TryGetSimpleFill(out float4 color, out float cornerRadius)
+		{
+			if (_surface == null || _watcher == null)
+			{
+				color = float4(0);
+				cornerRadius = 0;
+				return false;
+			}
+			SyncWatcher();
+			return TryGetSimpleFill(out color, out cornerRadius);
+		}
+
+		void ISurfaceDrawable.Draw(Surface surface)
+		{
+			SyncWatcher();
 
 			var path = GetSurfacePath(surface);
 			if (HasFills)

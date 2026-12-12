@@ -34,6 +34,8 @@
 
 @implementation CanvasViewGroup {
 	CanvasLayer* _canvasLayer;
+	BOOL _simpleFill;
+	CGFloat _simpleRadius;
 }
 
 -(instancetype)initWithDensity:(CGFloat)density {
@@ -59,12 +61,44 @@
 	_canvasLayer.frame = bounds;
 	_canvasLayer.translateX = -bounds.origin.x;
 	_canvasLayer.translateY = -bounds.origin.y;
-	[_canvasLayer setNeedsDisplay];
+	if (_simpleFill)
+		_canvasLayer.cornerRadius = MIN(_simpleRadius, MIN(bounds.size.width, bounds.size.height) * 0.5);
+	else
+		[_canvasLayer setNeedsDisplay];
 }
 
 -(void)setNeedsDisplay {
-	[_canvasLayer setNeedsDisplay];
+	if (!_simpleFill)
+		[_canvasLayer setNeedsDisplay];
 	[super setNeedsDisplay];
+}
+
+-(void)setSimpleFill:(BOOL)on r:(CGFloat)r g:(CGFloat)g b:(CGFloat)b a:(CGFloat)a radius:(CGFloat)radius {
+	if (on)
+	{
+		CGFloat limit = MIN(_canvasLayer.bounds.size.width, _canvasLayer.bounds.size.height) * 0.5;
+		CGColorRef color = CGColorCreateGenericRGB(r, g, b, a);
+		[CATransaction begin];
+		[CATransaction setDisableActions:YES];
+		if (!_simpleFill)
+			_canvasLayer.contents = nil;
+		_simpleFill = YES;
+		_canvasLayer.backgroundColor = color;
+		_simpleRadius = radius;
+		_canvasLayer.cornerRadius = MIN(radius, limit);
+		[CATransaction commit];
+		CGColorRelease(color);
+	}
+	else if (_simpleFill)
+	{
+		_simpleFill = NO;
+		[CATransaction begin];
+		[CATransaction setDisableActions:YES];
+		_canvasLayer.backgroundColor = nil;
+		_canvasLayer.cornerRadius = 0;
+		[CATransaction commit];
+		[_canvasLayer setNeedsDisplay];
+	}
 }
 
 -(void)setOnDrawCallback:(DrawCallback)callback {
