@@ -116,7 +116,7 @@ namespace Fuse.Controls.Native.Android
 			if (mesh != null)
 			{
 				var meshPixels = size * pixelsPerPoint;
-				SetFillMesh(Handle, mesh.BakeArgb(), Fuse.Drawing.MeshGradient.BakedSize, meshPixels.X, meshPixels.Y);
+				SetFillMesh(Handle, mesh.BakeArgb(Fuse.Drawing.MeshGradient.NativeBakedSize), Fuse.Drawing.MeshGradient.NativeBakedSize, meshPixels.X, meshPixels.Y);
 				return;
 			}
 

@@ -175,11 +175,21 @@ namespace Fuse.Drawing
 			foreach (var p in points) _points.Add(p);
 		}
 
+		float4[] _grid;
+
+		void FillGrid()
+		{
+			if (_grid == null || _grid.Length != _points.Count)
+				_grid = new float4[_points.Count];
+			for (int i = 0; i < _grid.Length; ++i)
+				_grid[i] = _points[i].Color;
+		}
+
 		float4 Point(int column, int row)
 		{
 			column = Math.Clamp(column, 0, _columns - 1);
 			row = Math.Clamp(row, 0, Rows - 1);
-			return _points[row * _columns + column].Color;
+			return _grid[row * _columns + column];
 		}
 
 		static float4 CatmullRom(float4 p0, float4 p1, float4 p2, float4 p3, float t)
@@ -194,9 +204,17 @@ namespace Fuse.Drawing
 		*/
 		public float4[] BakeColors()
 		{
-			var result = BakeUnwarped();
+			return BakeColors(BakeSize);
+		}
+
+		/** The same with `size` pixels on each side. */
+		public float4[] BakeColors(int size)
+		{
+			if (IsValid)
+				FillGrid();
+			var result = BakeUnwarped(size);
 			if (IsValid && HasMovedPoints)
-				PaintWarped(result);
+				PaintWarped(result, size);
 			return result;
 		}
 
@@ -231,36 +249,50 @@ namespace Fuse.Drawing
 
 		const int WarpSteps = 8;
 
-		void PaintWarped(float4[] image)
+		void PaintWarped(float4[] image, int size)
 		{
 			var rows = Rows;
 			int nx = (_columns - 1) * WarpSteps + 1;
 			int ny = (rows - 1) * WarpSteps + 1;
 			var pos = new float2[nx * ny];
 			var col = new float4[nx * ny];
+			var columnOf = new int[nx];
+			var fractionOf = new float[nx];
+			for (int i = 0; i < nx; ++i)
+			{
+				var u = (float)i / WarpSteps;
+				columnOf[i] = Math.Min((int)Math.Floor(u), _columns - 2);
+				fractionOf[i] = u - columnOf[i];
+			}
+
+			var rowOffsets = new float2[nx * 4];
+			var rowColors = new float4[nx * 4];
+			var cachedRow = -1;
 			for (int j = 0; j < ny; ++j)
 			{
 				var v = (float)j / WarpSteps;
 				var row = Math.Min((int)Math.Floor(v), rows - 2);
 				var fy = v - row;
+				if (row != cachedRow)
+				{
+					for (int i = 0; i < nx; ++i)
+					{
+						var o = i * 4;
+						for (int k = 0; k < 4; ++k)
+						{
+							rowOffsets[o + k] = CatmullRowOffsetAt(columnOf[i], row - 1 + k, fractionOf[i]);
+							rowColors[o + k] = CatmullRowAt(columnOf[i], row - 1 + k, fractionOf[i]);
+						}
+					}
+					cachedRow = row;
+				}
+
 				for (int i = 0; i < nx; ++i)
 				{
-					var u = (float)i / WarpSteps;
-					var column = Math.Min((int)Math.Floor(u), _columns - 2);
-					var fx = u - column;
-
-					var o0 = CatmullRowOffsetAt(column, row - 1, fx);
-					var o1 = CatmullRowOffsetAt(column, row, fx);
-					var o2 = CatmullRowOffsetAt(column, row + 1, fx);
-					var o3 = CatmullRowOffsetAt(column, row + 2, fx);
-					var o = CatmullRom(float4(o0, 0, 0), float4(o1, 0, 0), float4(o2, 0, 0), float4(o3, 0, 0), fy);
-					pos[j * nx + i] = float2(u / (_columns - 1) + o.X, v / (rows - 1) + o.Y);
-
-					var c0 = CatmullRowAt(column, row - 1, fx);
-					var c1 = CatmullRowAt(column, row, fx);
-					var c2 = CatmullRowAt(column, row + 1, fx);
-					var c3 = CatmullRowAt(column, row + 2, fx);
-					col[j * nx + i] = Math.Clamp(CatmullRom(c0, c1, c2, c3, fy), float4(0), float4(1));
+					var o = i * 4;
+					var offset = CatmullRom(float4(rowOffsets[o], 0, 0), float4(rowOffsets[o + 1], 0, 0), float4(rowOffsets[o + 2], 0, 0), float4(rowOffsets[o + 3], 0, 0), fy);
+					pos[j * nx + i] = float2((float)i / WarpSteps / (_columns - 1) + offset.X, v / (rows - 1) + offset.Y);
+					col[j * nx + i] = Math.Clamp(CatmullRom(rowColors[o], rowColors[o + 1], rowColors[o + 2], rowColors[o + 3], fy), float4(0), float4(1));
 				}
 			}
 
@@ -271,24 +303,24 @@ namespace Fuse.Drawing
 				var b = a + 1;
 				var c = a + nx;
 				var d = c + 1;
-				FillTriangle(image, pos[a], pos[b], pos[c], col[a], col[b], col[c]);
-				FillTriangle(image, pos[b], pos[d], pos[c], col[b], col[d], col[c]);
+				FillTriangle(image, size, pos[a], pos[b], pos[c], col[a], col[b], col[c]);
+				FillTriangle(image, size, pos[b], pos[d], pos[c], col[b], col[d], col[c]);
 			}
 		}
 
-		static void FillTriangle(float4[] image, float2 p0, float2 p1, float2 p2, float4 c0, float4 c1, float4 c2)
+		static void FillTriangle(float4[] image, int size, float2 p0, float2 p1, float2 p2, float4 c0, float4 c1, float4 c2)
 		{
-			var a = p0 * BakeSize;
-			var b = p1 * BakeSize;
-			var c = p2 * BakeSize;
+			var a = p0 * size;
+			var b = p1 * size;
+			var c = p2 * size;
 			var area = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
 			if (Math.Abs(area) < 1e-6f)
 				return;
 
 			int minX = Math.Max(0, (int)Math.Floor(Math.Min(a.X, Math.Min(b.X, c.X)) - 0.5f));
-			int maxX = Math.Min(BakeSize - 1, (int)Math.Ceil(Math.Max(a.X, Math.Max(b.X, c.X)) - 0.5f));
+			int maxX = Math.Min(size - 1, (int)Math.Ceil(Math.Max(a.X, Math.Max(b.X, c.X)) - 0.5f));
 			int minY = Math.Max(0, (int)Math.Floor(Math.Min(a.Y, Math.Min(b.Y, c.Y)) - 0.5f));
-			int maxY = Math.Min(BakeSize - 1, (int)Math.Ceil(Math.Max(a.Y, Math.Max(b.Y, c.Y)) - 0.5f));
+			int maxY = Math.Min(size - 1, (int)Math.Ceil(Math.Max(a.Y, Math.Max(b.Y, c.Y)) - 0.5f));
 			const float eps = -0.001f;
 			for (int y = minY; y <= maxY; ++y)
 			for (int x = minX; x <= maxX; ++x)
@@ -299,13 +331,13 @@ namespace Fuse.Drawing
 				var w1 = ((c.X - px) * (a.Y - py) - (c.Y - py) * (a.X - px)) / area;
 				var w2 = 1 - w0 - w1;
 				if (w0 >= eps && w1 >= eps && w2 >= eps)
-					image[y * BakeSize + x] = w0 * c0 + w1 * c1 + w2 * c2;
+					image[y * size + x] = w0 * c0 + w1 * c1 + w2 * c2;
 			}
 		}
 
-		float4[] BakeUnwarped()
+		float4[] BakeUnwarped(int size)
 		{
-			var result = new float4[BakeSize * BakeSize];
+			var result = new float4[size * size];
 			if (_points.Count == 0)
 				return result;
 
@@ -318,24 +350,40 @@ namespace Fuse.Drawing
 			}
 
 			var rows = Rows;
-			for (int y = 0; y < BakeSize; ++y)
+			var columnOf = new int[size];
+			var fractionOf = new float[size];
+			for (int x = 0; x < size; ++x)
 			{
-				var v = (y + 0.5f) / BakeSize * (rows - 1);
+				var u = (x + 0.5f) / size * (_columns - 1);
+				columnOf[x] = (int)Math.Floor(u);
+				fractionOf[x] = u - columnOf[x];
+			}
+
+			var rowColors = new float4[size * 4];
+			var cachedRow = -1;
+			for (int y = 0; y < size; ++y)
+			{
+				var v = (y + 0.5f) / size * (rows - 1);
 				var row = (int)Math.Floor(v);
 				var fy = v - row;
-				for (int x = 0; x < BakeSize; ++x)
+				if (row != cachedRow)
 				{
-					var u = (x + 0.5f) / BakeSize * (_columns - 1);
-					var column = (int)Math.Floor(u);
-					var fx = u - column;
+					for (int x = 0; x < size; ++x)
+					{
+						var o = x * 4;
+						rowColors[o] = CatmullRowAt(columnOf[x], row - 1, fractionOf[x]);
+						rowColors[o + 1] = CatmullRowAt(columnOf[x], row, fractionOf[x]);
+						rowColors[o + 2] = CatmullRowAt(columnOf[x], row + 1, fractionOf[x]);
+						rowColors[o + 3] = CatmullRowAt(columnOf[x], row + 2, fractionOf[x]);
+					}
+					cachedRow = row;
+				}
 
-					var c = float4(0);
-					var r0 = CatmullRowAt(column, row - 1, fx);
-					var r1 = CatmullRowAt(column, row, fx);
-					var r2 = CatmullRowAt(column, row + 1, fx);
-					var r3 = CatmullRowAt(column, row + 2, fx);
-					c = CatmullRom(r0, r1, r2, r3, fy);
-					result[y * BakeSize + x] = Math.Clamp(c, float4(0), float4(1));
+				for (int x = 0; x < size; ++x)
+				{
+					var o = x * 4;
+					var c = CatmullRom(rowColors[o], rowColors[o + 1], rowColors[o + 2], rowColors[o + 3], fy);
+					result[y * size + x] = Math.Clamp(c, float4(0), float4(1));
 				}
 			}
 			return result;
@@ -349,7 +397,13 @@ namespace Fuse.Drawing
 		/** The mesh as RGBA bytes with premultiplied alpha, `BakeSize` pixels on each side. */
 		public byte[] BakePremultipliedBytes()
 		{
-			var colors = BakeColors();
+			return BakePremultipliedBytes(BakeSize);
+		}
+
+		/** The same with `size` pixels on each side. */
+		public byte[] BakePremultipliedBytes(int size)
+		{
+			var colors = BakeColors(size);
 			var bytes = new byte[colors.Length * 4];
 			for (int i = 0; i < colors.Length; ++i)
 			{
@@ -365,7 +419,13 @@ namespace Fuse.Drawing
 		/** The mesh as packed ARGB with straight alpha, as `android.graphics.Bitmap` wants it. */
 		public int[] BakeArgb()
 		{
-			var colors = BakeColors();
+			return BakeArgb(BakeSize);
+		}
+
+		/** The same with `size` pixels on each side. */
+		public int[] BakeArgb(int size)
+		{
+			var colors = BakeColors(size);
 			var argb = new int[colors.Length];
 			for (int i = 0; i < colors.Length; ++i)
 				argb[i] = (int)Uno.Color.ToArgb(colors[i]);
@@ -373,6 +433,9 @@ namespace Fuse.Drawing
 		}
 
 		public static int BakedSize { get { return BakeSize; } }
+
+		/** The size used for the images that native renderers stretch over the shape. */
+		public static int NativeBakedSize { get { return 32; } }
 
 		protected override void OnPinned()
 		{

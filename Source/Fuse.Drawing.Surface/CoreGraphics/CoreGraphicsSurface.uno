@@ -236,6 +236,13 @@ namespace Fuse.Drawing
 		public override void Prepare( Brush brush )
 		{
 			VerifyCreated();
+			var tiled = brush as Pattern;
+			if (tiled != null)
+			{
+				int version = 0;
+				if (_meshImages.ContainsKey(tiled) && _patternVersions.TryGetValue(tiled, out version) && version == tiled.TileVersion)
+					return;
+			}
 			Unprepare(brush);
 			if (brush is ISolidColor)
 				return;
@@ -250,7 +257,7 @@ namespace Fuse.Drawing
 			var mesh = brush as MeshGradient;
 			if (mesh != null)
 			{
-				_meshImages[mesh] = CreateMeshImage(mesh.BakePremultipliedBytes(), MeshGradient.BakedSize);
+				_meshImages[mesh] = CreateMeshImage(mesh.BakePremultipliedBytes(MeshGradient.NativeBakedSize), MeshGradient.NativeBakedSize);
 				return;
 			}
 
@@ -258,6 +265,7 @@ namespace Fuse.Drawing
 			if (pattern != null)
 			{
 				_meshImages[pattern] = CreateMeshImage(pattern.BakePremultipliedBytes(_pixelsPerPoint), pattern.TilePixels(_pixelsPerPoint));
+				_patternVersions[pattern] = pattern.TileVersion;
 				return;
 			}
 
@@ -274,6 +282,7 @@ namespace Fuse.Drawing
 		Dictionary<Brush, IntPtr> _gradientBrushes = new Dictionary<Brush,IntPtr>();
 		Dictionary<Brush, IntPtr> _angularTables = new Dictionary<Brush,IntPtr>();
 		Dictionary<Brush, IntPtr> _meshImages = new Dictionary<Brush,IntPtr>();
+		Dictionary<Brush, int> _patternVersions = new Dictionary<Brush,int>();
 		void PrepareGradient(GradientBrush lg)
 		{
 			var stops = lg.SortedStops;
@@ -376,6 +385,7 @@ namespace Fuse.Drawing
 			{
 				ReleaseImage(_context, ip);
 				_meshImages.Remove(brush);
+				_patternVersions.Remove(brush);
 			}
 			if (_imageBrushes.TryGetValue( brush, out ip ))
 			{

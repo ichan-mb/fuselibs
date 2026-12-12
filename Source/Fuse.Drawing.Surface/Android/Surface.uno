@@ -628,6 +628,13 @@ namespace Fuse.Drawing
 		public override void Prepare( Brush brush )
 		{
 			VerifyCreated();
+			var tiled = brush as Pattern;
+			if (tiled != null)
+			{
+				int version = 0;
+				if (_gradientBrushes.ContainsKey(tiled) && _patternVersions.TryGetValue(tiled, out version) && version == tiled.TileVersion)
+					return;
+			}
 			Unprepare(brush);
 
 			if (brush is ISolidColor)
@@ -638,7 +645,7 @@ namespace Fuse.Drawing
 			var meshGradient = brush as MeshGradient;
 			if (meshGradient != null)
 			{
-				_gradientBrushes[meshGradient] = CreateMeshBitmap(meshGradient.BakeArgb(), MeshGradient.BakedSize);
+				_gradientBrushes[meshGradient] = CreateMeshBitmap(meshGradient.BakeArgb(MeshGradient.NativeBakedSize), MeshGradient.NativeBakedSize);
 				return;
 			}
 
@@ -646,6 +653,7 @@ namespace Fuse.Drawing
 			if (pattern != null)
 			{
 				_gradientBrushes[pattern] = CreateMeshBitmap(pattern.BakeArgb(_pixelsPerPoint), pattern.TilePixels(_pixelsPerPoint));
+				_patternVersions[pattern] = pattern.TileVersion;
 				return;
 			}
 
@@ -676,6 +684,7 @@ namespace Fuse.Drawing
 				VerifyCreated();
 
 				_gradientBrushes.Remove(brush);
+				_patternVersions.Remove(brush);
 			}
 			if (_imageBrushes.TryGetValue( brush, out ip ))
 			{
@@ -742,6 +751,7 @@ namespace Fuse.Drawing
 			be updated
 		*/
 		Dictionary<Brush, Java.Object> _gradientBrushes = new Dictionary<Brush,Java.Object>();
+		Dictionary<Brush, int> _patternVersions = new Dictionary<Brush,int>();
 		void PrepareGradient(GradientBrush lg)
 		{
 			var stops = lg.SortedStops;

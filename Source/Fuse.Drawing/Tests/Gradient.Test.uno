@@ -273,6 +273,35 @@ namespace Fuse.Drawing.Test
 		}
 
 		[Test]
+		public void PatternTileVersionIgnoresAngleAndShift()
+		{
+			var p = MakePattern(PatternKind.Stripes);
+			var version = p.TileVersion;
+			p.AngleDegrees = 30;
+			p.Shift = float2(3, 4);
+			Assert.AreEqual(version, p.TileVersion);
+			p.CellSize = 20;
+			Assert.AreNotEqual(version, p.TileVersion);
+			version = p.TileVersion;
+			p.Color = float4(0, 1, 0, 1);
+			Assert.AreNotEqual(version, p.TileVersion);
+		}
+
+		[Test]
+		public void MeshCanBeBakedAtASmallerSize()
+		{
+			var g = TwoByTwo();
+			var small = g.BakeColors(MeshGradient.NativeBakedSize);
+			var n = MeshGradient.NativeBakedSize;
+			Assert.AreEqual(n * n, small.Length);
+			var big = g.BakeColors();
+			var m = MeshGradient.BakedSize;
+			AssertNear(big[(m / 2) * m + m / 2], small[(n / 2) * n + n / 2]);
+			Assert.AreEqual(n * n * 4, g.BakePremultipliedBytes(n).Length);
+			Assert.AreEqual(n * n, g.BakeArgb(n).Length);
+		}
+
+		[Test]
 		public void InvalidMeshUsesItsFirstColor()
 		{
 			var g = new MeshGradient(3, new MeshPoint(float4(0, 1, 0, 1)), new MeshPoint(float4(1, 0, 0, 1)));

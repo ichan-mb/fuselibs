@@ -33,6 +33,11 @@ namespace Fuse.Drawing
 	*/
 	public sealed class Pattern: DynamicBrush
 	{
+		int _tileVersion;
+
+		/** Changes whenever something that is baked into the tile changes. The angle and the shift are not, they are applied when the tile is drawn. */
+		public int TileVersion { get { return _tileVersion; } }
+
 		static Selector _kindName = "Kind";
 		PatternKind _kind = PatternKind.Stripes;
 
@@ -40,7 +45,7 @@ namespace Fuse.Drawing
 		public PatternKind Kind
 		{
 			get { return _kind; }
-			set { if (_kind != value) { _kind = value; OnPropertyChanged(_kindName); } }
+			set { if (_kind != value) { _kind = value; _tileVersion++; OnPropertyChanged(_kindName); } }
 		}
 
 		static Selector _colorName = "Color";
@@ -50,7 +55,7 @@ namespace Fuse.Drawing
 		public float4 Color
 		{
 			get { return _color; }
-			set { if (_color != value) { _color = value; OnPropertyChanged(_colorName); } }
+			set { if (_color != value) { _color = value; _tileVersion++; OnPropertyChanged(_colorName); } }
 		}
 
 		static Selector _backgroundName = "BackgroundColor";
@@ -60,7 +65,7 @@ namespace Fuse.Drawing
 		public float4 BackgroundColor
 		{
 			get { return _background; }
-			set { if (_background != value) { _background = value; OnPropertyChanged(_backgroundName); } }
+			set { if (_background != value) { _background = value; _tileVersion++; OnPropertyChanged(_backgroundName); } }
 		}
 
 		static Selector _cellSizeName = "CellSize";
@@ -70,7 +75,7 @@ namespace Fuse.Drawing
 		public float CellSize
 		{
 			get { return _cellSize; }
-			set { if (_cellSize != value) { _cellSize = value; OnPropertyChanged(_cellSizeName); } }
+			set { if (_cellSize != value) { _cellSize = value; _tileVersion++; OnPropertyChanged(_cellSizeName); } }
 		}
 
 		static Selector _thicknessName = "Thickness";
@@ -83,7 +88,7 @@ namespace Fuse.Drawing
 		public float Thickness
 		{
 			get { return _hasThickness ? _thickness : (_kind == PatternKind.Dots ? 0.5f : 0.25f) * _cellSize; }
-			set { _hasThickness = true; if (_thickness != value) { _thickness = value; OnPropertyChanged(_thicknessName); } }
+			set { _hasThickness = true; if (_thickness != value) { _thickness = value; _tileVersion++; OnPropertyChanged(_thicknessName); } }
 		}
 
 		static Selector _angleName = "AngleDegrees";

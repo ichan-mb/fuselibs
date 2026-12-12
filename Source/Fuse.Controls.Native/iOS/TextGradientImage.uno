@@ -16,7 +16,7 @@ namespace Fuse.Controls.Native.iOS
 		{
 			var mesh = brush as MeshGradient;
 			if (mesh != null)
-				return RenderMesh(mesh.BakePremultipliedBytes(), MeshGradient.BakedSize,
+				return RenderMesh(mesh.BakePremultipliedBytes(MeshGradient.NativeBakedSize), MeshGradient.NativeBakedSize,
 					size.X * pixelsPerPoint, size.Y * pixelsPerPoint, pixelsPerPoint);
 
 			var gradient = brush as GradientBrush;
