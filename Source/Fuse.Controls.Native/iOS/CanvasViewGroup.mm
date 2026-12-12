@@ -50,7 +50,10 @@
 			@"onOrderOut": [NSNull null],
 			@"sublayers": [NSNull null],
 			@"contents": [NSNull null],
-			@"bounds": [NSNull null]
+			@"bounds": [NSNull null],
+			@"position": [NSNull null],
+			@"backgroundColor": [NSNull null],
+			@"cornerRadius": [NSNull null]
 		};
 		[self.layer addSublayer:_canvasLayer];
 	}
@@ -58,6 +61,8 @@
 }
 
 -(void)setRenderBounds:(CGRect)bounds {
+	[CATransaction begin];
+	[CATransaction setDisableActions:YES];
 	_canvasLayer.frame = bounds;
 	_canvasLayer.translateX = -bounds.origin.x;
 	_canvasLayer.translateY = -bounds.origin.y;
@@ -65,6 +70,7 @@
 		_canvasLayer.cornerRadius = MIN(_simpleRadius, MIN(bounds.size.width, bounds.size.height) * 0.5);
 	else
 		[_canvasLayer setNeedsDisplay];
+	[CATransaction commit];
 }
 
 -(void)setNeedsDisplay {
