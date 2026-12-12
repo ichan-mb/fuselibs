@@ -293,10 +293,11 @@ namespace Fuse.Controls.Native
 		public bool SetBlend(int mode)
 		@{
 			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
-			NSString* name = nil;
-			if (mode == 1) name = @"multiplyBlendMode";
-			else if (mode == 2) name = @"screenBlendMode";
-			else if (mode == 3) name = @"plusL";
+			NSArray* names = @[[NSNull null], @"multiplyBlendMode", @"screenBlendMode", @"plusL", @"overlayBlendMode",
+				@"darkenBlendMode", @"lightenBlendMode", @"colorDodgeBlendMode", @"colorBurnBlendMode", @"hardLightBlendMode",
+				@"softLightBlendMode", @"differenceBlendMode", @"exclusionBlendMode", @"hueBlendMode", @"saturationBlendMode",
+				@"colorBlendMode", @"luminosityBlendMode"];
+			NSString* name = (mode > 0 && mode < (int)names.count) ? names[mode] : nil;
 			if (name != nil)
 				for (UIView* v = view.superview; v != nil; v = v.superview)
 					[v.layer setValue:[NSNumber numberWithBool:NO] forKey:@"allowsGroupBlending"];

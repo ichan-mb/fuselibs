@@ -278,6 +278,11 @@ namespace Fuse.Effects.Test
 				blend.Mode = BlendMode.Add;
 				r.ApplyNativeEffects(target);
 				Assert.AreEqual(3, target.BlendMode);
+
+				blend.Mode = BlendMode.Luminosity;
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(16, target.BlendMode);
+				Assert.AreEqual(4, (int)BlendMode.Overlay);
 			}
 		}
 

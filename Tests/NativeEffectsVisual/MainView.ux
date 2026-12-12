@@ -1,6 +1,6 @@
 <App Background="#F6F1EA">
 	<ClientPanel>
-		<Grid ColumnCount="3" RowCount="17" Margin="6">
+		<Grid ColumnCount="3" RowCount="18" Margin="6">
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow_spread --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="12" Distance="6" Angle="90" Color="#000000aa" Spread="0.5"/></Rectangle></Panel>
 			<Panel Height="100" Background="#F6F1EA"><!-- shadow_color --><Rectangle Width="110" Height="50" Color="#ffffff" CornerRadius="10" Alignment="Center"><DropShadow Size="14" Distance="9" Angle="45" Color="#ff0000cc"/></Rectangle></Panel>
@@ -52,6 +52,7 @@
 			<Panel Height="60" Background="#f97316"><!-- blend_modes --><StackPanel Orientation="Horizontal" ItemSpacing="4" Alignment="Center"><Rectangle Width="24" Height="30" Color="#3b82f6"/><Rectangle Width="24" Height="30" Color="#3b82f6"><Blend Mode="Multiply"/></Rectangle><Rectangle Width="24" Height="30" Color="#3b82f6"><Blend Mode="Screen"/></Rectangle><Rectangle Width="24" Height="30" Color="#3b82f6"><Blend Mode="Add"/></Rectangle></StackPanel></Panel>
 			<Panel Height="60" Background="#F6F1EA"><!-- radial_focal --><Circle Width="50" Height="50" Alignment="Center"><RadialGradient FocalPoint="0.3,0.3"><GradientStop Offset="0" Color="#ffffff"/><GradientStop Offset="0.4" Color="#fbbf24"/><GradientStop Offset="1" Color="#7c2d12"/></RadialGradient></Circle></Panel>
 			<Panel Height="60" Background="#F6F1EA"><!-- text_focal --><Text Value="Focal" FontSize="34" Alignment="Center"><TextFill><RadialGradient FocalPoint="0.2,0.3" EndRadius="0.6"><GradientStop Offset="0" Color="#facc15"/><GradientStop Offset="1" Color="#be123c"/></RadialGradient></TextFill></Text></Panel>
+			<Panel Height="60" Background="#f97316"><!-- blend_more --><StackPanel Orientation="Horizontal" ItemSpacing="4" Alignment="Center"><Rectangle Width="24" Height="30" Color="#3b82f6"><Blend Mode="Overlay"/></Rectangle><Rectangle Width="24" Height="30" Color="#3b82f6"><Blend Mode="Darken"/></Rectangle><Rectangle Width="24" Height="30" Color="#3b82f6"><Blend Mode="Lighten"/></Rectangle><Rectangle Width="24" Height="30" Color="#3b82f6"><Blend Mode="ColorBurn"/></Rectangle></StackPanel></Panel>
 		</Grid>
 	</ClientPanel>
 </App>

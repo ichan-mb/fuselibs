@@ -283,6 +283,8 @@ namespace Fuse.Controls.Native
 
 		public bool SetBlend(int mode)
 		{
+			if (mode > 8)
+				return false;
 			_blend = mode;
 			SetBlendImpl(mode);
 			return true;

@@ -388,34 +388,68 @@ public class ViewGroup extends android.widget.FrameLayout {
 		}
 	}
 
-	private static android.graphics.PorterDuffXfermode blendXfermode(int mode) {
-		switch (mode) {
-			case 1: return new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY);
-			case 2: return new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN);
-			case 3: return new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD);
-			default: return null;
+	private static boolean applyBlend(android.graphics.Paint paint, int mode) {
+		if (mode <= 0)
+			return false;
+		if (android.os.Build.VERSION.SDK_INT >= 29) {
+			android.graphics.BlendMode[] modes = new android.graphics.BlendMode[] {
+				null,
+				android.graphics.BlendMode.MULTIPLY,
+				android.graphics.BlendMode.SCREEN,
+				android.graphics.BlendMode.PLUS,
+				android.graphics.BlendMode.OVERLAY,
+				android.graphics.BlendMode.DARKEN,
+				android.graphics.BlendMode.LIGHTEN,
+				android.graphics.BlendMode.COLOR_DODGE,
+				android.graphics.BlendMode.COLOR_BURN,
+				android.graphics.BlendMode.HARD_LIGHT,
+				android.graphics.BlendMode.SOFT_LIGHT,
+				android.graphics.BlendMode.DIFFERENCE,
+				android.graphics.BlendMode.EXCLUSION,
+				android.graphics.BlendMode.HUE,
+				android.graphics.BlendMode.SATURATION,
+				android.graphics.BlendMode.COLOR,
+				android.graphics.BlendMode.LUMINOSITY
+			};
+			if (mode >= modes.length)
+				return false;
+			paint.setBlendMode(modes[mode]);
+			return true;
 		}
+		android.graphics.PorterDuff.Mode[] older = new android.graphics.PorterDuff.Mode[] {
+			null,
+			android.graphics.PorterDuff.Mode.MULTIPLY,
+			android.graphics.PorterDuff.Mode.SCREEN,
+			android.graphics.PorterDuff.Mode.ADD,
+			android.graphics.PorterDuff.Mode.OVERLAY,
+			android.graphics.PorterDuff.Mode.DARKEN,
+			android.graphics.PorterDuff.Mode.LIGHTEN
+		};
+		if (mode >= older.length)
+			return false;
+		paint.setXfermode(new android.graphics.PorterDuffXfermode(older[mode]));
+		return true;
 	}
 
 	public static void setBlend(android.view.View view, int mode) {
-		android.graphics.PorterDuffXfermode xfermode = blendXfermode(mode);
 		if (view instanceof ViewGroup) {
 			ViewGroup group = (ViewGroup)view;
 			group._blendMode = mode;
 			group.updateColorMode();
 			group.invalidate();
-		} else if (xfermode == null) {
-			view.setLayerType(android.view.View.LAYER_TYPE_NONE, null);
 		} else {
 			android.graphics.Paint paint = new android.graphics.Paint();
-			paint.setXfermode(xfermode);
-			view.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, paint);
+			if (applyBlend(paint, mode))
+				view.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, paint);
+			else
+				view.setLayerType(android.view.View.LAYER_TYPE_NONE, null);
 		}
 	}
 
 	private void updateColorMode() {
-		android.graphics.PorterDuffXfermode xfermode = blendXfermode(_blendMode);
-		if (_colorFilter == null && xfermode == null) {
+		android.graphics.Paint blendPaint = new android.graphics.Paint();
+		boolean blended = applyBlend(blendPaint, _blendMode);
+		if (_colorFilter == null && !blended) {
 			_useDrawColor = false;
 			setLayerType(LAYER_TYPE_NONE, null);
 		} else {
@@ -427,7 +461,8 @@ public class ViewGroup extends android.widget.FrameLayout {
 				_useDrawColor = false;
 				android.graphics.Paint paint = new android.graphics.Paint();
 				paint.setColorFilter(_colorFilter);
-				paint.setXfermode(xfermode);
+				if (blended)
+					applyBlend(paint, _blendMode);
 				setLayerType(LAYER_TYPE_HARDWARE, paint);
 			}
 		}

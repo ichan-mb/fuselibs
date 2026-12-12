@@ -15,6 +15,32 @@ namespace Fuse.Effects
 		Screen,
 		/** The colors are added, which lightens and can burn out to white. */
 		Add,
+		/** `Multiply` on the dark colors behind and `Screen` on the light ones, which increases the contrast. */
+		Overlay,
+		/** The darker of the element and what is behind it, for each color. */
+		Darken,
+		/** The lighter of the element and what is behind it, for each color. */
+		Lighten,
+		/** Brightens what is behind the element according to the element. */
+		ColorDodge,
+		/** Darkens what is behind the element according to the element. */
+		ColorBurn,
+		/** Like `Overlay` with the element and what is behind it swapped, a strong spotlight. */
+		HardLight,
+		/** A soft version of `HardLight`, like a diffuse spotlight. */
+		SoftLight,
+		/** The difference between the colors, so equal colors give black. */
+		Difference,
+		/** Like `Difference` with less contrast. */
+		Exclusion,
+		/** The hue of the element with the saturation and luminosity of what is behind it. */
+		Hue,
+		/** The saturation of the element with the hue and luminosity of what is behind it. */
+		Saturation,
+		/** The hue and saturation of the element with the luminosity of what is behind it. */
+		Color,
+		/** The luminosity of the element with the hue and saturation of what is behind it. */
+		Luminosity,
 	}
 
 	/** Blends an @Element with what is behind it, instead of covering it.
@@ -26,6 +52,9 @@ namespace Fuse.Effects
 			</Rectangle>
 		</Panel>
 		```
+
+		The modes are the ones of CSS `mix-blend-mode`, plus `Add`. They all work on iOS. Android supports `Multiply`, `Screen`, `Add`, `Overlay`, `Darken`, `Lighten`,
+		`ColorDodge` and `ColorBurn`; for the other modes the element is drawn normally and a warning is given. Before Android 10 (API 29) only the first six of those are available.
 
 		The platform blends the whole element, with its children, as one against what is behind it. Blending is only done for native views: inside
 		a @GraphicsView the element is drawn normally, with a warning.
@@ -51,6 +80,11 @@ namespace Fuse.Effects
 					OnRenderingChanged();
 				}
 			}
+		}
+
+		public override string NativeUnsupportedHint
+		{
+			get { return "On Android, HardLight, SoftLight, Difference, Exclusion, Hue, Saturation, Color and Luminosity are not supported yet"; }
 		}
 
 		public override bool ApplyNative(INativeEffectTarget target)
