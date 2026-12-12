@@ -127,6 +127,36 @@ namespace Fuse.Controls
 			return segment;
 		}
 
+		internal override bool ClipUsesEvenOdd { get { return true; } }
+
+		internal override IList<LineSegment> GetGeometrySegments()
+		{
+			IList<LineSegment> result = null;
+			var operation = ToPathOperation(Operation);
+			for (var child = FirstChild<Visual>(); child != null; child = child.NextSibling<Visual>())
+			{
+				var shape = child as Shape;
+				if (shape == null || shape.Visibility == Visibility.Collapsed)
+					continue;
+
+				var segments = shape.GetGeometrySegments();
+				if (segments == null)
+					continue;
+
+				var flat = Flatten(segments, shape.LocalTransform);
+				if (result == null)
+				{
+					result = flat;
+					continue;
+				}
+
+				result = PathGeometry.Combine(result, flat, operation);
+				if (result == null)
+					return null;
+			}
+			return result ?? new List<LineSegment>();
+		}
+
 		bool _warned;
 
 		protected override SurfacePath CreateSurfacePath(Surface surface)

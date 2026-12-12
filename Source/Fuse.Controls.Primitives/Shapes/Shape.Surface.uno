@@ -5,10 +5,31 @@ using Fuse.Drawing;
 
 namespace Fuse.Controls
 {
-	public abstract partial class Shape : Fuse.Controls.Native.INativeEffectShape
+	public abstract partial class Shape : Fuse.Controls.Native.INativeEffectShape, Fuse.Effects.IClipShape
 	{
 		internal virtual IList<LineSegment> GetOutlineSegments() { return null; }
 		internal virtual IList<LineSegment> GetGeometrySegments() { return GetOutlineSegments(); }
+
+		IList<LineSegment> Fuse.Effects.IClipShape.GetClipSegments() { return GetGeometrySegments(); }
+		Visual Fuse.Effects.IClipShape.ClipVisual { get { return this; } }
+		bool Fuse.Effects.IClipShape.ClipEvenOdd { get { return ClipUsesEvenOdd; } }
+		internal virtual bool ClipUsesEvenOdd { get { return false; } }
+
+		Action _clipChanged;
+		void Fuse.Effects.IClipShape.AddClipListener(Action changed) { _clipChanged += changed; }
+		void Fuse.Effects.IClipShape.RemoveClipListener(Action changed) { _clipChanged -= changed; }
+
+		void NotifyClipChanged()
+		{
+			if (_clipChanged != null)
+				_clipChanged();
+		}
+
+		protected override void InvalidateLocalTransform()
+		{
+			base.InvalidateLocalTransform();
+			NotifyClipChanged();
+		}
 		internal virtual SurfacePath CreateStrokeSurfacePath(Surface surface, float delta, StrokeEdges edges) { return null; }
 		internal override bool NativeOutlineDependsOnSize { get { return true; } }
 		internal virtual float4 NativeCornerRadiusValue { get { return float4(0); } }
@@ -119,6 +140,7 @@ namespace Fuse.Controls
 			_surfacePathDirty = true;
 			InvalidateVisual();
 			NativeOutlineChanged();
+			NotifyClipChanged();
 			var combined = Parent as BooleanShape;
 			if (combined != null)
 				combined.InvalidateCombinedPath();
