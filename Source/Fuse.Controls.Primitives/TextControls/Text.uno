@@ -93,7 +93,7 @@ namespace Fuse.Controls
 
 			The brush is sized to the text element, so a gradient spans the whole element, not only the letters.
 			It can be a color or a @LinearGradient, @RadialGradient, @AngularGradient or @MeshGradient. Changes to the stops after the text
-			is shown are not picked up; set `Fill` again to refresh.
+			is shown are applied to the text.
 		*/
 		public Brush Fill
 		{
@@ -102,7 +102,9 @@ namespace Fuse.Controls
 			{
 				if (_fill != value)
 				{
+					UnlistenToFill();
 					_fill = value;
+					ListenToFill();
 					OnPropertyChanged("Fill");
 					PushTextStyle();
 				}
@@ -113,11 +115,43 @@ namespace Fuse.Controls
 		{
 			base.OnRooted();
 			Placed += OnTextPlaced;
+			ListenToFill();
+		}
+
+		FillListener _fillListener;
+
+		void ListenToFill()
+		{
+			if (!IsRootingStarted || _fill == null || _fillListener != null)
+				return;
+			_fillListener = new FillListener(this);
+			_fill.Pin();
+			_fill.AddPropertyListener(_fillListener);
+		}
+
+		void UnlistenToFill()
+		{
+			if (_fillListener == null)
+				return;
+			_fill.RemovePropertyListener(_fillListener);
+			_fill.Unpin();
+			_fillListener = null;
+		}
+
+		class FillListener: IPropertyListener
+		{
+			Text _text;
+			public FillListener(Text text) { _text = text; }
+			void IPropertyListener.OnPropertyChanged(PropertyObject sender, Selector property)
+			{
+				_text.PushTextStyle();
+			}
 		}
 
 		protected override void OnUnrooted()
 		{
 			Placed -= OnTextPlaced;
+			UnlistenToFill();
 			base.OnUnrooted();
 		}
 
