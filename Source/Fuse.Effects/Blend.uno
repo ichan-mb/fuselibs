@@ -84,7 +84,7 @@ namespace Fuse.Effects
 
 		public override string NativeUnsupportedHint
 		{
-			get { return "On Android, HardLight, SoftLight, Difference, Exclusion, Hue, Saturation, Color and Luminosity are not supported yet"; }
+			get { return "On Android older than 10 only Multiply, Screen, Add, Overlay, Darken and Lighten are supported"; }
 		}
 
 		public override bool ApplyNative(INativeEffectTarget target)

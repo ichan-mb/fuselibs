@@ -83,7 +83,9 @@ public class ViewGroup extends android.widget.FrameLayout {
 		"uniform float dotTint;\n" +
 		"uniform float paperTint;\n" +
 		"uniform float density;\n" +
+		"uniform float2 size;\n" +
 		"half4 main(float2 fragCoord) {\n" +
+		"  if (fragCoord.x < 0.0 || fragCoord.y < 0.0 || fragCoord.x >= size.x || fragCoord.y >= size.y) return half4(0.0);\n" +
 		"  half4 c = content.eval(fragCoord);\n" +
 		"  if (c.a <= 0.0) return half4(0.0);\n" +
 		"  float2 p = fragCoord / density;\n" +
@@ -103,7 +105,30 @@ public class ViewGroup extends android.widget.FrameLayout {
 		"  return half4(result.rgb * result.a, result.a);\n" +
 		"}\n";
 
-	public static int setRenderEffects(android.view.View view, float blurSigma, float[] halftone) {
+	private static final java.util.WeakHashMap<android.view.View, android.view.View.OnLayoutChangeListener> _halftoneListeners = new java.util.WeakHashMap<android.view.View, android.view.View.OnLayoutChangeListener>();
+
+	public static int setRenderEffects(final android.view.View view, final float blurSigma, final float[] halftone) {
+		android.view.View.OnLayoutChangeListener previous = _halftoneListeners.remove(view);
+		if (previous != null)
+			view.removeOnLayoutChangeListener(previous);
+		if (halftone != null) {
+			android.view.View.OnLayoutChangeListener listener = new android.view.View.OnLayoutChangeListener() {
+				public void onLayoutChange(android.view.View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+					if (r - l != or - ol || b - t != ob - ot)
+						v.post(new Runnable() {
+							public void run() {
+								applyRenderEffects(view, blurSigma, halftone);
+							}
+						});
+				}
+			};
+			_halftoneListeners.put(view, listener);
+			view.addOnLayoutChangeListener(listener);
+		}
+		return applyRenderEffects(view, blurSigma, halftone);
+	}
+
+	private static int applyRenderEffects(android.view.View view, float blurSigma, float[] halftone) {
 		int applied = 0;
 		android.graphics.RenderEffect effect = null;
 		float softSigma = 0f;
@@ -124,6 +149,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 			shader.setFloatUniform("dotTint", halftone[3]);
 			shader.setFloatUniform("paperTint", halftone[4]);
 			shader.setFloatUniform("density", density);
+			shader.setFloatUniform("size", (float)view.getWidth(), (float)view.getHeight());
 			android.graphics.RenderEffect halftoneEffect = android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content");
 			effect = effect == null ? halftoneEffect : android.graphics.RenderEffect.createChainEffect(halftoneEffect, effect);
 			applied |= 2;
@@ -454,7 +480,9 @@ public class ViewGroup extends android.widget.FrameLayout {
 		return true;
 	}
 
-	public static void setBlend(android.view.View view, int mode) {
+	public static boolean setBlend(android.view.View view, int mode) {
+		if (mode > 0 && !applyBlend(new android.graphics.Paint(), mode))
+			return false;
 		if (view instanceof ViewGroup) {
 			ViewGroup group = (ViewGroup)view;
 			group._blendMode = mode;
@@ -467,6 +495,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 			else
 				view.setLayerType(android.view.View.LAYER_TYPE_NONE, null);
 		}
+		return true;
 	}
 
 	private void updateColorMode() {

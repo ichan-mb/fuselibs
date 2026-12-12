@@ -327,17 +327,16 @@ namespace Fuse.Controls.Native
 
 		public bool SetBlend(int mode)
 		{
-			if (mode > 8)
+			if (!SetBlendImpl(mode))
 				return false;
 			_blend = mode;
-			SetBlendImpl(mode);
 			return true;
 		}
 
 		[Foreign(Language.Java)]
-		void SetBlendImpl(int mode)
+		bool SetBlendImpl(int mode)
 		@{
-			com.fuse.android.views.ViewGroup.setBlend((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, mode);
+			return com.fuse.android.views.ViewGroup.setBlend((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, mode);
 		@}
 
 		[Foreign(Language.Java)]
