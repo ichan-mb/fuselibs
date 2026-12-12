@@ -594,6 +594,11 @@ namespace Fuse.Leaks.Test
 		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
 		public void SweepClipPath() { LeakCheck.AssertFreed(NewSweepClipPath); }
 		static Node NewSweepClipPath() { return new UX.Leaks.Clipped(); }
+
+		[Test]
+		[Ignore("Needs the C++ backend (reference counting)", "DOTNET")]
+		public void SweepPatternFill() { LeakCheck.AssertFreed(NewSweepPatternFill); }
+		static Node NewSweepPatternFill() { return new UX.Leaks.PatternFill(); }
 	
 
 

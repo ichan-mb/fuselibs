@@ -47,7 +47,7 @@ capture() {
 }
 
 status=0
-for page in 1 2 3; do
+for page in 1 2 3 4; do
 	capture native $page
 	capture graphics $page
 	python3 "$here/compare.py" "$platform" "$page" "$out/$platform-native$page.png" "$out/$platform-graphics$page.png" || status=1

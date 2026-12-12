@@ -192,6 +192,21 @@ namespace Fuse.Drawing
 				return;
 			}
 
+			var patternFill = fill as Pattern;
+			if (patternFill != null)
+			{
+				Java.Object tile;
+				if (!_gradientBrushes.TryGetValue( fill, out tile ))
+				{
+					Fuse.Diagnostics.InternalError( "Unprepared Pattern", fill );
+					return;
+				}
+
+				var shift = patternFill.Shift * _pixelsPerPoint;
+				FillPathPattern(SurfaceContext, path, tile, patternFill.Period * _pixelsPerPoint, patternFill.AngleDegrees, shift.X, shift.Y, paint);
+				return;
+			}
+
 			var meshFill = fill as MeshGradient;
 			if (meshFill != null)
 			{
@@ -332,6 +347,31 @@ namespace Fuse.Drawing
 		static Java.Object CreateMeshBitmap(int[] colors, int size)
 		@{
 			return android.graphics.Bitmap.createBitmap(colors.copyArray(), size, size, android.graphics.Bitmap.Config.ARGB_8888);
+		@}
+
+		[Foreign(Language.Java)]
+		static void FillPathPattern(Java.Object cp, Java.Object path, Java.Object bitmapObject,
+			float period, float angleDegrees, float shiftX, float shiftY, Java.Object pretendPaint)
+		@{
+			GraphicsSurfaceContext context = (GraphicsSurfaceContext) cp;
+
+			Paint paint = (Paint) pretendPaint;
+			if (paint == null) paint = new Paint();
+
+			Bitmap bitmap = (Bitmap) bitmapObject;
+			BitmapShader shader = new BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+			Matrix matrix = new Matrix();
+			matrix.setScale(period / bitmap.getWidth(), period / bitmap.getHeight());
+			matrix.postRotate(angleDegrees);
+			matrix.postTranslate(shiftX, shiftY);
+			shader.setLocalMatrix(matrix);
+			paint.setShader(shader);
+			paint.setFilterBitmap(true);
+
+			Canvas canvas = context.canvas;
+			int index = canvas.save();
+			canvas.drawPath((Path) path, paint);
+			canvas.restoreToCount(index);
 		@}
 
 		[Foreign(Language.Java)]
@@ -599,6 +639,13 @@ namespace Fuse.Drawing
 			if (meshGradient != null)
 			{
 				_gradientBrushes[meshGradient] = CreateMeshBitmap(meshGradient.BakeArgb(), MeshGradient.BakedSize);
+				return;
+			}
+
+			var pattern = brush as Pattern;
+			if (pattern != null)
+			{
+				_gradientBrushes[pattern] = CreateMeshBitmap(pattern.BakeArgb(_pixelsPerPoint), pattern.TilePixels(_pixelsPerPoint));
 				return;
 			}
 

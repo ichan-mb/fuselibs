@@ -195,6 +195,83 @@ namespace Fuse.Drawing.Test
 				Assert.AreEqual(1, colors[i].W, 1e-4f);
 		}
 
+		static Pattern MakePattern(PatternKind kind)
+		{
+			var p = new Pattern();
+			p.Kind = kind;
+			p.Color = float4(1, 0, 0, 1);
+			p.BackgroundColor = float4(0, 0, 1, 1);
+			p.CellSize = 10;
+			return p;
+		}
+
+		[Test]
+		public void PatternThicknessDefaultsToAPartOfTheCell()
+		{
+			var p = MakePattern(PatternKind.Stripes);
+			Assert.AreEqual(2.5f, p.Thickness, 1e-4f);
+			p.Kind = PatternKind.Dots;
+			Assert.AreEqual(5, p.Thickness, 1e-4f);
+			p.Thickness = 3;
+			Assert.AreEqual(3, p.Thickness, 1e-4f);
+		}
+
+		[Test]
+		public void PatternPeriodIsTwoCellsForCheckers()
+		{
+			Assert.AreEqual(10, MakePattern(PatternKind.Stripes).Period, 1e-4f);
+			Assert.AreEqual(20, MakePattern(PatternKind.Checkers).Period, 1e-4f);
+		}
+
+		[Test]
+		public void PatternCoverageFollowsTheKind()
+		{
+			var stripes = MakePattern(PatternKind.Stripes);
+			Assert.AreEqual(1, stripes.Coverage(0.1f, 0.7f));
+			Assert.AreEqual(0, stripes.Coverage(0.5f, 0.7f));
+			Assert.AreEqual(1, stripes.Coverage(3.1f, 0.0f));
+
+			var grid = MakePattern(PatternKind.Grid);
+			Assert.AreEqual(1, grid.Coverage(0.5f, 0.1f));
+			Assert.AreEqual(0, grid.Coverage(0.5f, 0.5f));
+
+			var dots = MakePattern(PatternKind.Dots);
+			Assert.AreEqual(1, dots.Coverage(0.5f, 0.5f));
+			Assert.AreEqual(0, dots.Coverage(0.05f, 0.05f));
+
+			var checkers = MakePattern(PatternKind.Checkers);
+			Assert.AreEqual(0, checkers.Coverage(0.5f, 0.5f));
+			Assert.AreEqual(1, checkers.Coverage(1.5f, 0.5f));
+			Assert.AreEqual(0, checkers.Coverage(1.5f, 1.5f));
+		}
+
+		[Test]
+		public void PatternTileHasBothColors()
+		{
+			var p = MakePattern(PatternKind.Checkers);
+			var n = p.TilePixels(1);
+			Assert.AreEqual(20, n);
+			var bytes = p.BakePremultipliedBytes(1);
+			Assert.AreEqual(n * n * 4, bytes.Length);
+			Assert.AreEqual(0, bytes[(5 * n + 5) * 4 + 0]);
+			Assert.AreEqual(255, bytes[(5 * n + 5) * 4 + 2]);
+			Assert.AreEqual(255, bytes[(5 * n + 15) * 4 + 0]);
+			Assert.AreEqual(0, bytes[(5 * n + 15) * 4 + 2]);
+			Assert.AreEqual(255, bytes[(5 * n + 15) * 4 + 3]);
+		}
+
+		[Test]
+		public void PatternTileKeepsAlphaPremultiplied()
+		{
+			var p = MakePattern(PatternKind.Stripes);
+			p.Color = float4(1, 1, 1, 0.5f);
+			p.BackgroundColor = float4(0);
+			var bytes = p.BakePremultipliedBytes(1);
+			Assert.AreEqual(128, bytes[0 * 4 + 3], 1);
+			Assert.AreEqual(128, bytes[0 * 4 + 0], 1);
+			Assert.AreEqual(0, bytes[(0 * 10 + 8) * 4 + 3]);
+		}
+
 		[Test]
 		public void InvalidMeshUsesItsFirstColor()
 		{

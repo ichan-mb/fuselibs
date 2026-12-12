@@ -39,6 +39,10 @@ PAGES = {
         "path_text", "path_text_gradient", "path_text_circle",
         "clip_circle", "clip_star", "clip_evenodd",
     ]),
+    4: (2, [
+        "pattern_stripes", "pattern_grid", "pattern_dots",
+        "pattern_checkers", "pattern_stroke", "pattern_rect_stroke",
+    ]),
 }
 
 MIN_OVERLAP_FOR = {
@@ -66,7 +70,7 @@ MIN_OVERLAP_FOR = {
     "ellipse_edges": 0.90,
 }
 
-SHADED_CELLS = {"clip_circle", "path_text_gradient", "bool_exclude", "focal_fill", "focal_ring", "focal_stroke", "radial", "angular", "gradient_stroke", "mesh_rect", "mesh_circle", "mesh_stroke"}
+SHADED_CELLS = {"pattern_stripes", "pattern_grid", "pattern_dots", "pattern_checkers", "pattern_stroke", "pattern_rect_stroke", "clip_circle", "path_text_gradient", "bool_exclude", "focal_fill", "focal_ring", "focal_stroke", "radial", "angular", "gradient_stroke", "mesh_rect", "mesh_circle", "mesh_stroke"}
 
 GLYPH_CELLS = {"text_wrap": "dark", "textview": "dark"}
 PLATFORM_SKIP = {"ios": {"text_box"}, "android": set()}

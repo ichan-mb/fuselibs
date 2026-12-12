@@ -254,6 +254,13 @@ namespace Fuse.Drawing
 				return;
 			}
 
+			var pattern = brush as Pattern;
+			if (pattern != null)
+			{
+				_meshImages[pattern] = CreateMeshImage(pattern.BakePremultipliedBytes(_pixelsPerPoint), pattern.TilePixels(_pixelsPerPoint));
+				return;
+			}
+
 			var imageFill = brush as ImageFill;
 			if (imageFill != null)
 			{
@@ -433,6 +440,21 @@ namespace Fuse.Drawing
 				var radialSize = ElementSize * _pixelsPerPoint;
 				var focus = radialGradient.GetEffectiveFocus(ElementSize) * _pixelsPerPoint;
 				FillPathRadialGradient(_context, path, gradient, center.X, center.Y, focus.X, focus.Y, startRadius, endRadius, radialSize.X, radialSize.Y, eoFill);
+				return;
+			}
+
+			var patternFill = fill as Pattern;
+			if (patternFill != null)
+			{
+				IntPtr tile;
+				if (!_meshImages.TryGetValue( fill, out tile ))
+				{
+					Fuse.Diagnostics.InternalError( "Unprepared Pattern", fill );
+					return;
+				}
+
+				var shift = patternFill.Shift * _pixelsPerPoint;
+				FillPathPattern(_context, path, tile, patternFill.Period * _pixelsPerPoint, Math.DegreesToRadians(patternFill.AngleDegrees), shift.X, shift.Y, eoFill);
 				return;
 			}
 
@@ -831,6 +853,20 @@ namespace Fuse.Drawing
 			CGColorSpaceRelease(space);
 			CGDataProviderRelease(provider);
 			return (void*)image;
+		@}
+
+		[Foreign(Language.CPlusPlus)]
+		static void FillPathPattern(IntPtr cp, IntPtr path, IntPtr image, float period, float angle, float shiftX, float shiftY, bool eoFill)
+		@{
+			auto ctx = (CGLib::Context*)cp;
+			ctx->SaveState();
+			ctx->ClipPath((CGPathRef)path, eoFill);
+			CGContextSetInterpolationQuality(ctx->Context, kCGInterpolationHigh);
+			CGContextTranslateCTM(ctx->Context, shiftX, shiftY);
+			CGContextRotateCTM(ctx->Context, angle);
+			CGContextScaleCTM(ctx->Context, 1, -1);
+			CGContextDrawTiledImage(ctx->Context, CGRectMake(0, -period, period, period), (CGImageRef)image);
+			ctx->RestoreState();
 		@}
 
 		[Foreign(Language.CPlusPlus)]
