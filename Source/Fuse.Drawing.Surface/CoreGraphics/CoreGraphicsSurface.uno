@@ -395,7 +395,8 @@ namespace Fuse.Drawing
 				var startRadius = radialGradient.GetEffectiveStartRadius(ElementSize) * _pixelsPerPoint;
 				var endRadius = radialGradient.GetEffectiveEndRadius(ElementSize) * _pixelsPerPoint;
 				var radialSize = ElementSize * _pixelsPerPoint;
-				FillPathRadialGradient(_context, path, gradient, center.X, center.Y, startRadius, endRadius, radialSize.X, radialSize.Y, eoFill);
+				var focus = radialGradient.GetEffectiveFocus(ElementSize) * _pixelsPerPoint;
+				FillPathRadialGradient(_context, path, gradient, center.X, center.Y, focus.X, focus.Y, startRadius, endRadius, radialSize.X, radialSize.Y, eoFill);
 				return;
 			}
 
@@ -701,7 +702,7 @@ namespace Fuse.Drawing
 
 		[Foreign(Language.CPlusPlus)]
 		static void FillPathRadialGradient(IntPtr cp, IntPtr path, IntPtr gradient,
-			float cx, float cy, float startRadius, float endRadius, float width, float height, bool eoFill)
+			float cx, float cy, float fx, float fy, float startRadius, float endRadius, float width, float height, bool eoFill)
 		@{
 			auto ctx = (CGLib::Context*)cp;
 			ctx->SaveState();
@@ -713,7 +714,7 @@ namespace Fuse.Drawing
 			float longest = fmaxf(width, height);
 			if (longest <= cap || width < 1 || height < 1)
 			{
-				CGContextDrawRadialGradient(ctx->Context, (CGGradientRef)gradient, CGPoint{cx,cy}, startRadius, CGPoint{cx,cy}, endRadius, options);
+				CGContextDrawRadialGradient(ctx->Context, (CGGradientRef)gradient, CGPoint{fx,fy}, startRadius, CGPoint{cx,cy}, endRadius, options);
 			}
 			else
 			{
@@ -724,7 +725,7 @@ namespace Fuse.Drawing
 					kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
 				CGContextTranslateCTM(bitmap, 0, h);
 				CGContextScaleCTM(bitmap, s, -s);
-				CGContextDrawRadialGradient(bitmap, (CGGradientRef)gradient, CGPoint{cx,cy}, startRadius, CGPoint{cx,cy}, endRadius, options);
+				CGContextDrawRadialGradient(bitmap, (CGGradientRef)gradient, CGPoint{fx,fy}, startRadius, CGPoint{cx,cy}, endRadius, options);
 				CGImageRef image = CGBitmapContextCreateImage(bitmap);
 
 				CGContextSetInterpolationQuality(ctx->Context, kCGInterpolationHigh);

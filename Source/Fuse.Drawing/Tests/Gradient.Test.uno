@@ -31,6 +31,39 @@ namespace Fuse.Drawing.Test
 		}
 
 		[Test]
+		public void RadialFocalPointDefaultsToTheCenter()
+		{
+			var g = new RadialGradient();
+			g.CenterPoint = float2(0.4f, 0.6f);
+			Assert.IsFalse(g.HasFocalPoint);
+			Assert.AreEqual(g.CenterPoint, g.FocalPoint);
+			AssertNear(float4(80, 120, 0, 0), float4(g.GetEffectiveFocus(float2(200)), 0, 0));
+			g.FocalPoint = float2(0.4f, 0.6f);
+			Assert.IsFalse(g.HasFocalPoint);
+		}
+
+		[Test]
+		public void RadialFocalPointMovesTheFocus()
+		{
+			var g = new RadialGradient();
+			g.FocalPoint = float2(0.4f, 0.5f);
+			Assert.IsTrue(g.HasFocalPoint);
+			AssertNear(float4(80, 100, 0, 0), float4(g.GetEffectiveFocus(float2(200)), 0, 0));
+		}
+
+		[Test]
+		public void RadialFocalPointStaysInsideTheOuterCircle()
+		{
+			var g = new RadialGradient();
+			g.FocalPoint = float2(5, 0.5f);
+			var size = float2(200);
+			var focus = g.GetEffectiveFocus(size);
+			var distance = Vector.Length(focus - g.GetEffectiveCenter(size));
+			Assert.IsTrue(distance < g.GetEffectiveEndRadius(size));
+			Assert.IsTrue(distance > g.GetEffectiveEndRadius(size) * 0.9f);
+		}
+
+		[Test]
 		public void RadialEndRadiusNeverBeforeStart()
 		{
 			var g = new RadialGradient();

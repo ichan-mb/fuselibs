@@ -164,7 +164,9 @@ namespace Fuse.Controls.Native.Android
 				var center = radial.GetEffectiveCenter(size) * pixelsPerPoint;
 				var endRadius = radial.GetEffectiveEndRadius(size) * pixelsPerPoint;
 				var startRadius = radial.GetEffectiveStartRadius(size) * pixelsPerPoint;
-				if (startRadius > 0 && endRadius > startRadius)
+				var focus = radial.GetEffectiveFocus(size) * pixelsPerPoint;
+				var focal = radial.HasFocalPoint && SdkInt() >= 34;
+				if (startRadius > 0 && endRadius > startRadius && !focal)
 				{
 					var ratio = startRadius / endRadius;
 					var ringColors = new int[stops.Length + 1];
@@ -178,7 +180,10 @@ namespace Fuse.Controls.Native.Android
 					colors = ringColors;
 					offsets = ringOffsets;
 				}
-				SetFillShader(Handle, 2, colors, offsets, center.X, center.Y, endRadius, 0, 0);
+				if (focal)
+					SetFocalFillShader(Handle, colors, offsets, focus.X, focus.Y, startRadius, center.X, center.Y, endRadius);
+				else
+					SetFillShader(Handle, 2, colors, offsets, center.X, center.Y, endRadius, 0, 0);
 			}
 			else if (angular != null)
 			{
@@ -209,6 +214,25 @@ namespace Fuse.Controls.Native.Android
 				((android.widget.TextView)handle).getPaint().setFilterBitmap(true);
 				((com.fuse.android.views.StrokedTextView)handle).setFillShader(shader);
 			}
+		@}
+
+		[Foreign(Language.Java)]
+		static int SdkInt()
+		@{
+			return android.os.Build.VERSION.SDK_INT;
+		@}
+
+		[Foreign(Language.Java)]
+		static void SetFocalFillShader(Java.Object handle, int[] colors, float[] stops,
+			float focusX, float focusY, float startRadius, float centerX, float centerY, float radius)
+		@{
+			int[] source = colors.copyArray();
+			long[] packed = new long[source.length];
+			for (int i = 0; i < packed.length; i++)
+				packed[i] = android.graphics.Color.pack(source[i]);
+			android.graphics.Shader shader = new android.graphics.RadialGradient(focusX, focusY, startRadius, centerX, centerY, Math.max(radius, 0.0001f), packed, stops.copyArray(), android.graphics.Shader.TileMode.CLAMP);
+			if (handle instanceof com.fuse.android.views.StrokedTextView)
+				((com.fuse.android.views.StrokedTextView)handle).setFillShader(shader);
 		@}
 
 		[Foreign(Language.Java)]

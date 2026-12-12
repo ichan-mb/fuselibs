@@ -54,6 +54,49 @@ namespace Fuse.Drawing
 			}
 		}
 
+		static Selector _focalPointName = "FocalPoint";
+		float2 _focalPoint;
+		bool _hasFocalPoint;
+
+		/**
+			The point where offset 0 is placed, as a proportion of the size of the shape. By default it is the `CenterPoint`.
+
+			The circles of the gradient are drawn from this point out to the circle around `CenterPoint` with radius `EndRadius`. With a focal point
+			off the center the colors bunch up on the side the focus is moved towards, which gives an off-center highlight in a round shape, like
+			the light on a sphere. The focal point is kept inside the outer circle.
+
+			```xml
+			<Circle Width="120" Height="120">
+				<RadialGradient FocalPoint="0.3,0.3">
+					<GradientStop Offset="0" Color="#fff" />
+					<GradientStop Offset="0.4" Color="#fbbf24" />
+					<GradientStop Offset="1" Color="#b45309" />
+				</RadialGradient>
+			</Circle>
+			```
+
+			With a `StartRadius` the first color is used up to that distance around the focal point. On Android the focal point needs Android 14 (API 34) or newer,
+			before that the gradient is centered.
+		*/
+		public float2 FocalPoint
+		{
+			get { return _hasFocalPoint ? _focalPoint : _centerPoint; }
+			set
+			{
+				if (!_hasFocalPoint || _focalPoint != value)
+				{
+					_hasFocalPoint = true;
+					_focalPoint = value;
+					OnPropertyChanged(_focalPointName);
+				}
+			}
+		}
+
+		public bool HasFocalPoint
+		{
+			get { return _hasFocalPoint && _focalPoint != _centerPoint; }
+		}
+
 		static Selector _startRadiusName = "StartRadius";
 		float _startRadius;
 
@@ -106,6 +149,18 @@ namespace Fuse.Drawing
 			return CenterPoint * size;
 		}
 
+		public float2 GetEffectiveFocus(float2 size)
+		{
+			var center = GetEffectiveCenter(size);
+			if (!HasFocalPoint)
+				return center;
+			var focus = _focalPoint * size;
+			var delta = focus - center;
+			var limit = (GetEffectiveEndRadius(size) - GetEffectiveStartRadius(size)) * 0.98f;
+			var length = Vector.Length(delta);
+			return length > limit && length > 0 ? center + delta * (limit / length) : focus;
+		}
+
 		public float GetEffectiveStartRadius(float2 size)
 		{
 			return Math.Max(StartRadius, 0) * Math.Min(size.X, size.Y);
@@ -122,7 +177,17 @@ namespace Fuse.Drawing
 
 		float2 pixelPosition: req(TexCoord as float2) pixel TexCoord * CanvasSize;
 
-		float tc: ((Vector.Length(pixelPosition - gradientCenter) - gradientStart) / gradientLength - _gradientStart.X) / _gradientStart.Y;
+		float2 gradientFocus: GetEffectiveFocus(CanvasSize);
+		float focalActive: HasFocalPoint ? 1.0f : 0.0f;
+		float2 focalDelta: gradientCenter - gradientFocus;
+		float2 focalPosition: pixelPosition - gradientFocus;
+		float focalA: Math.Min(Vector.Dot(focalDelta, focalDelta) - gradientLength * gradientLength, -0.0001f);
+		float focalB: Vector.Dot(focalPosition, focalDelta) + gradientStart * gradientLength;
+		float focalC: Vector.Dot(focalPosition, focalPosition) - gradientStart * gradientStart;
+		float focalT: (focalB - Math.Sqrt(Math.Max(focalB * focalB - focalA * focalC, 0.0f))) / focalA;
+		float centeredT: (Vector.Length(pixelPosition - gradientCenter) - gradientStart) / gradientLength;
+
+		float tc: ((focalActive > 0.5f ? focalT : centeredT) - _gradientStart.X) / _gradientStart.Y;
 
 		FinalColor: sample(_gradientBuffer.ColorBuffer,float2(tc,0.5f), Uno.Graphics.SamplerState.LinearClamp);
 	}

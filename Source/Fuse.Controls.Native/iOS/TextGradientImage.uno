@@ -64,9 +64,10 @@ namespace Fuse.Controls.Native.iOS
 			else if (radial != null)
 			{
 				var center = radial.GetEffectiveCenter(size) * pixelsPerPoint;
+				var focus = radial.GetEffectiveFocus(size) * pixelsPerPoint;
 				image = Render(1, colors, offsets, stops.Length, pixels.X, pixels.Y, pixelsPerPoint,
 					center.X, center.Y, radial.GetEffectiveStartRadius(size) * pixelsPerPoint,
-					radial.GetEffectiveEndRadius(size) * pixelsPerPoint, 0, 0, 0, 0, false);
+					radial.GetEffectiveEndRadius(size) * pixelsPerPoint, focus.X, focus.Y, 0, 0, false);
 			}
 			else if (angular != null)
 			{
@@ -208,7 +209,7 @@ namespace Fuse.Controls.Native.iOS
 				if (kind == 0)
 					CGContextDrawLinearGradient(ctx, gradient, CGPointMake(p0, p1), CGPointMake(p2, p3), options);
 				else
-					CGContextDrawRadialGradient(ctx, gradient, CGPointMake(p0, p1), p2, CGPointMake(p0, p1), p3, options);
+					CGContextDrawRadialGradient(ctx, gradient, CGPointMake(r, g), p2, CGPointMake(p0, p1), p3, options);
 				CGGradientRelease(gradient);
 			}
 

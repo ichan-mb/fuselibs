@@ -219,7 +219,9 @@ namespace Fuse.Drawing
 
 				var center = radialGradient.GetEffectiveCenter(ElementSize) * _pixelsPerPoint;
 				var radius = radialGradient.GetEffectiveEndRadius(ElementSize) * _pixelsPerPoint;
-				FillPathRadialGradient(SurfaceContext, path, gradient, center.X, center.Y, radius, paint);
+				var focus = radialGradient.GetEffectiveFocus(ElementSize) * _pixelsPerPoint;
+				var startRadius = radialGradient.GetEffectiveStartRadius(ElementSize) * _pixelsPerPoint;
+				FillPathRadialGradient(SurfaceContext, path, gradient, center.X, center.Y, radius, radialGradient.HasFocalPoint, focus.X, focus.Y, startRadius, paint);
 				return;
 			}
 
@@ -356,9 +358,16 @@ namespace Fuse.Drawing
 		@}
 
 		[Foreign(Language.Java)]
+		static int SdkInt()
+		@{
+			return android.os.Build.VERSION.SDK_INT;
+		@}
+
+		[Foreign(Language.Java)]
 		static void FillPathRadialGradient(
 			Java.Object cp, Java.Object path,
 			Java.Object gradientStore, float centerX, float centerY, float radius,
+			bool focal, float focusX, float focusY, float startRadius,
 			Java.Object pretendPaint
 		)
 		@{
@@ -369,7 +378,14 @@ namespace Fuse.Drawing
 
 			LinearGradientStore store = (LinearGradientStore) gradientStore;
 
-			if (store.colors.length >= 2)
+			if (store.colors.length >= 2 && focal && android.os.Build.VERSION.SDK_INT >= 34)
+			{
+				long[] packed = new long[store.colors.length];
+				for (int i = 0; i < packed.length; i++)
+					packed[i] = android.graphics.Color.pack(store.colors[i]);
+				paint.setShader(new RadialGradient(focusX, focusY, startRadius, centerX, centerY, radius, packed, store.stops, TileMode.CLAMP));
+			}
+			else if (store.colors.length >= 2)
 				paint.setShader(new RadialGradient(centerX, centerY, radius, store.colors, store.stops, TileMode.CLAMP));
 			else
 				paint.setColor(store.colors.length == 1 ? store.colors[0] : 0);
@@ -695,7 +711,7 @@ namespace Fuse.Drawing
 			}
 
 			var radial = lg as RadialGradient;
-			if (radial != null && stops.Length > 0 && radial.StartRadius > 0 && radial.EndRadius > radial.StartRadius)
+			if (radial != null && stops.Length > 0 && radial.StartRadius > 0 && radial.EndRadius > radial.StartRadius && !(radial.HasFocalPoint && SdkInt() >= 34))
 			{
 				var ratio = radial.StartRadius / radial.EndRadius;
 				var ringColors = new int[stops.Length + 1];
