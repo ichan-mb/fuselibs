@@ -159,6 +159,29 @@ public class ViewGroup extends android.widget.FrameLayout {
 		return true;
 	}
 
+	public static boolean setClipPath(android.view.View view, float[] outline, float width, float height, float density, boolean evenOdd) {
+		if (!(view instanceof ViewGroup))
+			return false;
+		int w = Math.max(1, Math.round(width * density));
+		int h = Math.max(1, Math.round(height * density));
+		android.graphics.Path path = new android.graphics.Path();
+		for (int i = 0; i + 6 < outline.length; i += 7) {
+			int type = (int)outline[i];
+			if (type == 0) path.moveTo(outline[i + 1] * density, outline[i + 2] * density);
+			else if (type == 1) path.lineTo(outline[i + 1] * density, outline[i + 2] * density);
+			else if (type == 2) path.cubicTo(outline[i + 3] * density, outline[i + 4] * density, outline[i + 5] * density, outline[i + 6] * density, outline[i + 1] * density, outline[i + 2] * density);
+			else path.close();
+		}
+		path.setFillType(evenOdd ? android.graphics.Path.FillType.EVEN_ODD : android.graphics.Path.FillType.WINDING);
+		android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+		android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+		android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		paint.setColor(0xff000000);
+		canvas.drawPath(path, paint);
+		((ViewGroup)view).applyMask(bitmap, 0);
+		return true;
+	}
+
 	public static void clearMask(android.view.View view) {
 		if (view instanceof ViewGroup)
 			((ViewGroup)view).removeMask();

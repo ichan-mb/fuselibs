@@ -13,6 +13,7 @@ namespace Fuse.Controls.Native
 		bool SetMask(FileSource file, int mode);
 		bool SetColorMatrix(float[] matrix);
 		bool SetBlend(int mode);
+		bool SetClipPath(float[] outline, float width, float height, float pixelsPerPoint, bool evenOdd);
 		bool SetBackdropBlur(float radius, float4 cornerRadius, bool circle, object background);
 		bool SetHalftone(float spacing, float intensity, float smoothness, float dotTint, float paperTint);
 	}

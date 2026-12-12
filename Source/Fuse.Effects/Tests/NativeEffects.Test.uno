@@ -24,6 +24,9 @@ namespace Fuse.Effects.Test
 		public int MaskMode = -1;
 		public float[] ColorMatrix;
 		public int BlendMode = -1;
+		public float[] ClipOutline;
+		public float2 ClipSize;
+		public bool ClipEvenOdd;
 		public float[] HalftoneValues;
 		public float BackdropRadius = -1;
 		public bool BackdropCircle;
@@ -48,6 +51,14 @@ namespace Fuse.Effects.Test
 		public bool SetColorMatrix(float[] matrix)
 		{
 			ColorMatrix = matrix;
+			return true;
+		}
+
+		public bool SetClipPath(float[] outline, float width, float height, float pixelsPerPoint, bool evenOdd)
+		{
+			ClipOutline = outline;
+			ClipSize = float2(width, height);
+			ClipEvenOdd = evenOdd;
 			return true;
 		}
 
@@ -253,6 +264,38 @@ namespace Fuse.Effects.Test
 				p.ApplyNativeEffects(target);
 				Assert.IsTrue(target.MaskFile != null);
 				Assert.AreEqual(2, target.MaskMode);
+			}
+		}
+
+		[Test]
+		public void ClipPathSendsAFittedOutlineToTheNativeView()
+		{
+			var host = new NativeEffectsRenderer();
+			var p = new Panel();
+			p.Width = 200;
+			p.Height = 100;
+			var clip = new ClipPath();
+			clip.Data = "M 0 0 L 10 0 L 10 10 L 0 10 Z";
+			p.Children.Add(clip);
+			host.Children.Add(p);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				var target = new RecordingEffectTarget();
+				p.ApplyNativeEffects(target);
+				Assert.AreEqual(float2(200, 100), target.ClipSize);
+				Assert.IsFalse(target.ClipEvenOdd);
+				Assert.AreEqual(5 * 7, target.ClipOutline.Length);
+				Assert.AreEqual(1, target.ClipOutline[7]);
+				Assert.AreEqual(200, target.ClipOutline[8], 1e-3f);
+				Assert.AreEqual(0, target.ClipOutline[9], 1e-3f);
+				Assert.AreEqual(100, target.ClipOutline[3 * 7 + 2], 1e-3f);
+
+				clip.Fit = ClipFit.None;
+				clip.FillRule = Fuse.Drawing.FillRule.EvenOdd;
+				p.ApplyNativeEffects(target);
+				Assert.AreEqual(10, target.ClipOutline[8], 1e-3f);
+				Assert.IsTrue(target.ClipEvenOdd);
 			}
 		}
 

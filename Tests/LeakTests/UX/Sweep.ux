@@ -32,4 +32,5 @@
 	<Rectangle ux:Class="UX.Leaks.MeshFill" Height="4"><MeshGradient Columns="2"><MeshPoint Color="#f00" /><MeshPoint Color="#0f0" /><MeshPoint Color="#00f" /><MeshPoint Color="#fff" /></MeshGradient><Stroke Width="1"><MeshGradient Columns="2"><MeshPoint Color="#f00" /><MeshPoint Color="#0f0" /><MeshPoint Color="#00f" /><MeshPoint Color="#fff" /></MeshGradient></Stroke><Fuse.Leaks.Test.LeakCounter /></Rectangle>
 	<BooleanShape ux:Class="UX.Leaks.Combined" Operation="Subtract" Width="20" Height="20" Color="#f00"><Rectangle /><Circle Width="8" Height="8" Alignment="Center" /><Fuse.Leaks.Test.LeakCounter /></BooleanShape>
 	<PathText ux:Class="UX.Leaks.TextOnPath" Data="M 0 0 L 60 0" Value="abc" FontSize="12" Color="#f00"><Fuse.Leaks.Test.LeakCounter /></PathText>
+	<Panel ux:Class="UX.Leaks.Clipped" Width="20" Height="20"><Rectangle Color="#f00" /><ClipPath Data="M 0 0 L 10 0 L 10 10 Z" /><Fuse.Leaks.Test.LeakCounter /></Panel>
 </Panel>

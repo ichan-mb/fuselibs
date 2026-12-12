@@ -281,6 +281,17 @@ namespace Fuse.Controls.Native
 
 		int _blend;
 
+		public bool SetClipPath(float[] outline, float width, float height, float pixelsPerPoint, bool evenOdd)
+		{
+			return SetClipPathImpl(outline, width, height, pixelsPerPoint, evenOdd);
+		}
+
+		[Foreign(Language.Java)]
+		bool SetClipPathImpl(float[] outline, float width, float height, float pixelsPerPoint, bool evenOdd)
+		@{
+			return com.fuse.android.views.ViewGroup.setClipPath((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, outline.copyArray(), width, height, pixelsPerPoint, evenOdd);
+		@}
+
 		public bool SetBlend(int mode)
 		{
 			if (mode > 8)

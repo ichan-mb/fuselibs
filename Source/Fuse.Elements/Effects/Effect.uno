@@ -70,6 +70,11 @@ namespace Fuse.Effects
 			get { return false; }
 		}
 
+		public virtual bool NativeDependsOnSize
+		{
+			get { return false; }
+		}
+
 		public virtual bool ApplyNative(INativeEffectTarget target)
 		{
 			return false;

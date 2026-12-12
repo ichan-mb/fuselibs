@@ -131,9 +131,16 @@ namespace Fuse.Controls.Native
 			[view setClipsToBounds:clipToBounds];
 		@}
 
+		bool _hasClip;
+
 		public void ClearEffects()
 		{
 			SetBlend(0);
+			if (_hasClip)
+			{
+				_hasClip = false;
+				ClearClipPath();
+			}
 			ClearHalftone();
 			ClearInnerShadow();
 			ClearBackdropBlur();
@@ -288,6 +295,43 @@ namespace Fuse.Controls.Native
 		{
 			return AddColorMatrixFilter(matrix);
 		}
+
+		public bool SetClipPath(float[] outline, float width, float height, float pixelsPerPoint, bool evenOdd)
+		{
+			_hasClip = true;
+			return SetClipPathImpl(outline, outline.Length, width, height, evenOdd);
+		}
+
+		[Foreign(Language.ObjC)]
+		bool SetClipPathImpl(float[] outline, int count, float width, float height, bool evenOdd)
+		@{
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			CGMutablePathRef path = CGPathCreateMutable();
+			for (int i = 0; i + 6 < count; i += 7)
+			{
+				int type = (int)[outline[i] floatValue];
+				CGFloat v1 = [outline[i + 1] floatValue], v2 = [outline[i + 2] floatValue];
+				if (type == 0) CGPathMoveToPoint(path, NULL, v1, v2);
+				else if (type == 1) CGPathAddLineToPoint(path, NULL, v1, v2);
+				else if (type == 2) CGPathAddCurveToPoint(path, NULL, [outline[i + 3] floatValue], [outline[i + 4] floatValue], [outline[i + 5] floatValue], [outline[i + 6] floatValue], v1, v2);
+				else CGPathCloseSubpath(path);
+			}
+			CAShapeLayer* mask = [CAShapeLayer layer];
+			mask.frame = CGRectMake(0, 0, width, height);
+			mask.path = path;
+			mask.fillRule = evenOdd ? kCAFillRuleEvenOdd : kCAFillRuleNonZero;
+			mask.fillColor = [UIColor blackColor].CGColor;
+			view.layer.mask = mask;
+			CGPathRelease(path);
+			return true;
+		@}
+
+		[Foreign(Language.ObjC)]
+		void ClearClipPath()
+		@{
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			view.layer.mask = nil;
+		@}
 
 		[Foreign(Language.ObjC)]
 		public bool SetBlend(int mode)
