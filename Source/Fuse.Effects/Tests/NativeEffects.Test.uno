@@ -23,6 +23,7 @@ namespace Fuse.Effects.Test
 		public FileSource MaskFile;
 		public int MaskMode = -1;
 		public float[] ColorMatrix;
+		public int BlendMode = -1;
 		public float[] HalftoneValues;
 		public float BackdropRadius = -1;
 		public bool BackdropCircle;
@@ -47,6 +48,12 @@ namespace Fuse.Effects.Test
 		public bool SetColorMatrix(float[] matrix)
 		{
 			ColorMatrix = matrix;
+			return true;
+		}
+
+		public bool SetBlend(int mode)
+		{
+			BlendMode = mode;
 			return true;
 		}
 
@@ -246,6 +253,31 @@ namespace Fuse.Effects.Test
 				p.ApplyNativeEffects(target);
 				Assert.IsTrue(target.MaskFile != null);
 				Assert.AreEqual(2, target.MaskMode);
+			}
+		}
+
+		[Test]
+		public void BlendSendsItsModeToTheNativeView()
+		{
+			var host = new NativeEffectsRenderer();
+			var r = new Rectangle();
+			var blend = new Blend();
+			r.Children.Add(blend);
+			host.Children.Add(r);
+
+			using (var root = TestRootPanel.CreateWithChild(host))
+			{
+				var target = new RecordingEffectTarget();
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual((int)BlendMode.Multiply, target.BlendMode);
+
+				blend.Mode = BlendMode.Screen;
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual((int)BlendMode.Screen, target.BlendMode);
+
+				blend.Mode = BlendMode.Add;
+				r.ApplyNativeEffects(target);
+				Assert.AreEqual(3, target.BlendMode);
 			}
 		}
 

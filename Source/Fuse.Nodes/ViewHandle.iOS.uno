@@ -133,6 +133,7 @@ namespace Fuse.Controls.Native
 
 		public void ClearEffects()
 		{
+			SetBlend(0);
 			ClearHalftone();
 			ClearInnerShadow();
 			ClearBackdropBlur();
@@ -287,6 +288,21 @@ namespace Fuse.Controls.Native
 		{
 			return AddColorMatrixFilter(matrix);
 		}
+
+		[Foreign(Language.ObjC)]
+		public bool SetBlend(int mode)
+		@{
+			UIView* view = (UIView*)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			NSString* name = nil;
+			if (mode == 1) name = @"multiplyBlendMode";
+			else if (mode == 2) name = @"screenBlendMode";
+			else if (mode == 3) name = @"plusL";
+			if (name != nil)
+				for (UIView* v = view.superview; v != nil; v = v.superview)
+					[v.layer setValue:[NSNumber numberWithBool:NO] forKey:@"allowsGroupBlending"];
+			view.layer.compositingFilter = name;
+			return true;
+		@}
 
 		static int _maskImageCount;
 

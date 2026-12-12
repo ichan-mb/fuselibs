@@ -25,6 +25,7 @@
     "ColorAdjust.uno:source",
     "ColorTransform.uno:source",
     "InnerShadow.uno:source",
+    "Blend.uno:source",
     "Desaturate.uno:source",
     "Duotone.uno:source",
     "DropShadow.uno:source",

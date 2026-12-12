@@ -140,6 +140,11 @@ namespace Fuse.Controls.Native
 				_colorMatrix = null;
 				ClearColorMatrix();
 			}
+			if (_blend != 0)
+			{
+				_blend = 0;
+				SetBlendImpl(0);
+			}
 			ClearShadow();
 			ClearInnerShadow();
 		}
@@ -273,6 +278,21 @@ namespace Fuse.Controls.Native
 			SetColorMatrixImpl(_colorMatrix);
 			return true;
 		}
+
+		int _blend;
+
+		public bool SetBlend(int mode)
+		{
+			_blend = mode;
+			SetBlendImpl(mode);
+			return true;
+		}
+
+		[Foreign(Language.Java)]
+		void SetBlendImpl(int mode)
+		@{
+			com.fuse.android.views.ViewGroup.setBlend((android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()}, mode);
+		@}
 
 		[Foreign(Language.Java)]
 		void SetColorMatrixImpl(float[] matrix)

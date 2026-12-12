@@ -13,6 +13,7 @@ public class ViewGroup extends android.widget.FrameLayout {
 	private android.graphics.Bitmap _maskBitmap;
 	private android.graphics.ColorMatrixColorFilter _colorFilter;
 	private boolean _useDrawColor;
+	private int _blendMode;
 	private boolean _hasRenderEffect;
 	private float _softBlurSigma;
 	private android.graphics.Bitmap _softBitmap;
@@ -387,19 +388,46 @@ public class ViewGroup extends android.widget.FrameLayout {
 		}
 	}
 
+	private static android.graphics.PorterDuffXfermode blendXfermode(int mode) {
+		switch (mode) {
+			case 1: return new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY);
+			case 2: return new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN);
+			case 3: return new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD);
+			default: return null;
+		}
+	}
+
+	public static void setBlend(android.view.View view, int mode) {
+		android.graphics.PorterDuffXfermode xfermode = blendXfermode(mode);
+		if (view instanceof ViewGroup) {
+			ViewGroup group = (ViewGroup)view;
+			group._blendMode = mode;
+			group.updateColorMode();
+			group.invalidate();
+		} else if (xfermode == null) {
+			view.setLayerType(android.view.View.LAYER_TYPE_NONE, null);
+		} else {
+			android.graphics.Paint paint = new android.graphics.Paint();
+			paint.setXfermode(xfermode);
+			view.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, paint);
+		}
+	}
+
 	private void updateColorMode() {
-		if (_colorFilter == null) {
+		android.graphics.PorterDuffXfermode xfermode = blendXfermode(_blendMode);
+		if (_colorFilter == null && xfermode == null) {
 			_useDrawColor = false;
 			setLayerType(LAYER_TYPE_NONE, null);
 		} else {
 			boolean overflowing = _hasShadow || _maskBitmap != null || _backdropView != null || _hasRenderEffect || _softBlurSigma > 0;
-			if (overflowing) {
+			if (overflowing && _colorFilter != null) {
 				_useDrawColor = true;
 				setLayerType(LAYER_TYPE_NONE, null);
 			} else {
 				_useDrawColor = false;
 				android.graphics.Paint paint = new android.graphics.Paint();
 				paint.setColorFilter(_colorFilter);
+				paint.setXfermode(xfermode);
 				setLayerType(LAYER_TYPE_HARDWARE, paint);
 			}
 		}
