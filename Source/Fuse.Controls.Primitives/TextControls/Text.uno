@@ -167,15 +167,21 @@ namespace Fuse.Controls
 		}
 
 		bool _graphicsWarning;
+		bool _styleApplied;
 		void PushTextStyle()
 		{
 			if (!IsRootingCompleted)
 				return;
 
+			var styled = StrokeWidth > 0 || Fill != null;
+			if (!styled && !_styleApplied)
+				return;
+
 			var style = NativeView as ITextStyle;
 			if (style != null)
 			{
-				style.SetStroke(StrokeColor, StrokeWidth);
+				_styleApplied = styled;
+				style.SetStroke(StrokeColor, StrokeWidth, Viewport.PixelsPerPoint);
 				style.SetFill(Fill, ActualSize, Viewport.PixelsPerPoint);
 			}
 			else if ((StrokeWidth > 0 || Fill != null) && !_graphicsWarning)

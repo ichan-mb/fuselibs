@@ -121,7 +121,7 @@ namespace Fuse.Controls.Native.iOS
 			}
 		}
 
-		void ITextStyle.SetStroke(float4 color, float width)
+		void ITextStyle.SetStroke(float4 color, float width, float pixelsPerPoint)
 		{
 			_builder.SetStroke(color, width);
 			UpdateText();

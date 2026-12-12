@@ -72,9 +72,15 @@ namespace Fuse.Controls.Native.Android
 			}
 		}
 
+		float4 _baseColor = float4(0, 0, 0, 1);
+
 		public float4 TextColor
 		{
-			set { SetTextColor(Handle, (int)Color.ToArgb(value)); }
+			set
+			{
+				_baseColor = value;
+				SetTextColor(Handle, (int)Color.ToArgb(value));
+			}
 		}
 
 		TextTruncation ITextView.TextTruncation
@@ -92,17 +98,17 @@ namespace Fuse.Controls.Native.Android
 			return new com.fuse.android.views.StrokedTextView(com.fuse.Activity.getRootActivity());
 		@}
 
-		void ITextStyle.SetStroke(float4 color, float width)
+		void ITextStyle.SetStroke(float4 color, float width, float pixelsPerPoint)
 		{
-			SetStroke(Handle, (int)Color.ToArgb(color), width * _density);
+			SetStroke(Handle, (int)Color.ToArgb(color), width * pixelsPerPoint);
 		}
 
 		void ITextStyle.SetFill(Fuse.Drawing.Brush brush, float2 size, float pixelsPerPoint)
 		{
-			_density = pixelsPerPoint;
 			if (brush == null)
 			{
 				SetFillShader(Handle, 0, null, null, 0, 0, 0, 0, 0);
+				SetTextColor(Handle, (int)Color.ToArgb(_baseColor));
 				return;
 			}
 
@@ -118,20 +124,22 @@ namespace Fuse.Controls.Native.Android
 			if (gradient == null)
 			{
 				var solid = brush as Fuse.Drawing.ISolidColor;
-				if (solid != null)
-					TextColor = solid.Color;
-				else
-					Fuse.Diagnostics.UserError( "Text can only be filled with a color or a gradient", brush );
 				SetFillShader(Handle, 0, null, null, 0, 0, 0, 0, 0);
+				if (solid != null)
+					SetTextColor(Handle, (int)Color.ToArgb(solid.Color));
+				else
+				{
+					SetTextColor(Handle, (int)Color.ToArgb(_baseColor));
+					Fuse.Diagnostics.UserError( "Text can only be filled with a color or a gradient", brush );
+				}
 				return;
 			}
 
 			var stops = gradient.SortedStops;
 			if (stops.Length < 2)
 			{
-				if (stops.Length == 1)
-					TextColor = stops[0].Color;
 				SetFillShader(Handle, 0, null, null, 0, 0, 0, 0, 0);
+				SetTextColor(Handle, (int)Color.ToArgb(stops.Length == 1 ? stops[0].Color : _baseColor));
 				return;
 			}
 
@@ -180,7 +188,6 @@ namespace Fuse.Controls.Native.Android
 			}
 		}
 
-		float _density = 1;
 
 		[Foreign(Language.Java)]
 		static void SetStroke(Java.Object handle, int color, float widthInPixels)

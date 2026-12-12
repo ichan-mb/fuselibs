@@ -45,6 +45,14 @@ namespace Fuse.Drawing
 			}
 			_imageBrushes.Clear();
 
+			foreach (var item in _meshImages)
+				ReleaseImage(_context, item.Value);
+			_meshImages.Clear();
+
+			foreach (var item in _angularTables)
+				ReleaseAngularTable(item.Value);
+			_angularTables.Clear();
+
 			DeleteContext(_context);
 			_context = IntPtr.Zero;
 		}

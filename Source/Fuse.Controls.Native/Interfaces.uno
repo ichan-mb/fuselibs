@@ -41,7 +41,7 @@ namespace Fuse.Controls.Native
 	/** Native text views that can draw an outline and fill the text with a brush. */
 	public interface ITextStyle
 	{
-		void SetStroke(float4 color, float width);
+		void SetStroke(float4 color, float width, float pixelsPerPoint);
 		void SetFill(Brush brush, float2 size, float pixelsPerPoint);
 	}
 

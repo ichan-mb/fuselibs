@@ -380,7 +380,6 @@ namespace Fuse.Drawing
 			_points.RootSubscribe(OnAdded, OnRemoved);
 		}
 
-		//public for `draw`
 		public texture2D _meshTexture;
 		bool _invalid = true;
 
