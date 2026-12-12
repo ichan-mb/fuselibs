@@ -148,8 +148,6 @@ namespace Fuse.Controls
 
 		void IDrawObjectWatcherFeedback.Changed(object obj)
 		{
-			if (obj is Stroke)
-				InvalidateLayout(); //TODO: optimize, since only `Path` needs a Layout invalidation, and only sometimes
 			InvalidateVisual();
 		}
 
