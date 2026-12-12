@@ -29,13 +29,14 @@ PAGES = {
         "squircle_fill", "squircle_stroke", "squircle_mixed",
         "edges_basic", "edges_round", "edges_smooth",
     ]),
-    3: (6, [
+    3: (7, [
         "line", "polyline", "polygon",
         "ring", "ring_slice", "pie",
         "mesh_rect", "mesh_circle", "mesh_stroke",
         "ellipse_fill", "ellipse_stroke", "ellipse_edges",
         "focal_fill", "focal_ring", "focal_stroke",
         "bool_subtract", "bool_union", "bool_exclude",
+        "path_text", "path_text_gradient", "path_text_circle",
     ]),
 }
 
@@ -56,10 +57,13 @@ MIN_OVERLAP_FOR = {
     "ring_slice": 0.90,
     "pie": 0.90,
     "ellipse_stroke": 0.90,
+    "path_text": 0.90,
+    "path_text_gradient": 0.90,
+    "path_text_circle": 0.85,
     "ellipse_edges": 0.90,
 }
 
-SHADED_CELLS = {"bool_exclude", "focal_fill", "focal_ring", "focal_stroke", "radial", "angular", "gradient_stroke", "mesh_rect", "mesh_circle", "mesh_stroke"}
+SHADED_CELLS = {"path_text_gradient", "bool_exclude", "focal_fill", "focal_ring", "focal_stroke", "radial", "angular", "gradient_stroke", "mesh_rect", "mesh_circle", "mesh_stroke"}
 
 GLYPH_CELLS = {"text_wrap": "dark", "textview": "dark"}
 PLATFORM_SKIP = {"ios": {"text_box"}, "android": set()}

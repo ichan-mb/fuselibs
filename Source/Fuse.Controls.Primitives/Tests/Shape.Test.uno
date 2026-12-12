@@ -79,6 +79,71 @@ namespace Fuse.Controls.Primitives.Test
 			}
 		}
 
+		static PathText MakeText(string value, string data, PathTextAnchor anchor)
+		{
+			var t = new PathText();
+			t.Data = data;
+			t.Value = value;
+			t.FontSize = 20;
+			t.Anchor = anchor;
+			t.FitMode = FitMode.GeometryMaximum;
+			t.Width = 300;
+			t.Height = 40;
+			return t;
+		}
+
+		[Test]
+		public void PathTextPlacesLettersAlongThePath()
+		{
+			var t = MakeText("Hello", "M 0 0 L 300 0", PathTextAnchor.Start);
+			using (var root = TestRootPanel.CreateWithChild(t))
+			{
+				var segments = t.GetOutlineSegments();
+				Assert.IsTrue(segments.Count > 0);
+				var bounds = LineMetrics.GetBounds(segments);
+				var baseline = t.ActualSize.Y * 0.5f;
+				Assert.IsTrue(bounds.Minimum.X >= -1);
+				Assert.IsTrue(bounds.Maximum.X > 30 && bounds.Maximum.X < 120);
+				Assert.IsTrue(bounds.Minimum.Y < baseline - 8);
+				Assert.IsTrue(bounds.Maximum.Y < baseline + 8);
+			}
+		}
+
+		[Test]
+		public void PathTextAnchorMovesTheText()
+		{
+			var start = MakeText("Hi", "M 0 0 L 300 0", PathTextAnchor.Start);
+			var end = MakeText("Hi", "M 0 0 L 300 0", PathTextAnchor.End);
+			using (var root = TestRootPanel.CreateWithChild(start))
+			using (var root2 = TestRootPanel.CreateWithChild(end))
+			{
+				var a = LineMetrics.GetBounds(start.GetOutlineSegments());
+				var b = LineMetrics.GetBounds(end.GetOutlineSegments());
+				Assert.IsTrue(b.Minimum.X > a.Minimum.X + 200);
+				Assert.IsTrue(b.Maximum.X <= 301);
+			}
+		}
+
+		[Test]
+		public void PathTextLeavesOutLettersBeyondThePath()
+		{
+			var t = MakeText("Hello world, this is long", "M 0 0 L 60 0", PathTextAnchor.Start);
+			t.Width = 60;
+			using (var root = TestRootPanel.CreateWithChild(t))
+			{
+				var bounds = LineMetrics.GetBounds(t.GetOutlineSegments());
+				Assert.IsTrue(bounds.Maximum.X < 90);
+			}
+		}
+
+		[Test]
+		public void PathTextWithoutValueIsEmpty()
+		{
+			var t = MakeText("", "M 0 0 L 100 0", PathTextAnchor.Start);
+			using (var root = TestRootPanel.CreateWithChild(t))
+				Assert.AreEqual(0, t.GetOutlineSegments().Count);
+		}
+
 		[Test]
 		public void BooleanShapeUsesASurface()
 		{
