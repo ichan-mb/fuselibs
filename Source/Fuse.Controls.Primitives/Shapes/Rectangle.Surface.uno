@@ -9,7 +9,22 @@ namespace Fuse.Controls
 	{
 		protected override bool NeedSurface
 		{
-			get { return VisualContext != VisualContext.Graphics || HasSurfaceOnlyStroke || CornerSmoothing > 0; }
+			get { return VisualContext != VisualContext.Graphics || HasSurfaceOnlyStroke || CornerSmoothing > 0 || HasCornerRadiusY; }
+		}
+
+		internal override IList<LineSegment> GetOutlineSegments()
+		{
+			return HasCornerRadiusY ? CreateRectangleSegments(0) : null;
+		}
+
+		RectangleCorner MakeCorner(int i, float delta, float4 radius, float smoothing, float budget, float budgetX, float budgetY)
+		{
+			if (!HasCornerRadiusY)
+				return new RectangleCorner(Math.Min(Math.Max(0, radius[i] + delta), budget), smoothing, budget);
+			var ry = CornerRadiusY;
+			return new RectangleCorner(
+				Math.Min(Math.Max(0, CornerRadius[i] + delta), budgetX),
+				Math.Min(Math.Max(0, ry[i] + delta), budgetY));
 		}
 
 		protected override SurfacePath CreateSurfacePath(Surface surface)
@@ -39,21 +54,23 @@ namespace Fuse.Controls
 
 			var budget = Math.Min(right - left, bottom - top) * 0.5f;
 			var smoothing = Math.Clamp(CornerSmoothing, 0.0f, 1.0f);
-			var tl = new RectangleCorner(Math.Min(Math.Max(0, radius[0] + delta), budget), smoothing, budget);
-			var tr = new RectangleCorner(Math.Min(Math.Max(0, radius[1] + delta), budget), smoothing, budget);
-			var br = new RectangleCorner(Math.Min(Math.Max(0, radius[2] + delta), budget), smoothing, budget);
-			var bl = new RectangleCorner(Math.Min(Math.Max(0, radius[3] + delta), budget), smoothing, budget);
+			var budgetX = (right - left) * 0.5f;
+			var budgetY = (bottom - top) * 0.5f;
+			var tl = MakeCorner(0, delta, radius, smoothing, budget, budgetX, budgetY);
+			var tr = MakeCorner(1, delta, radius, smoothing, budget, budgetX, budgetY);
+			var br = MakeCorner(2, delta, radius, smoothing, budget, budgetX, budgetY);
+			var bl = MakeCorner(3, delta, radius, smoothing, budget, budgetX, budgetY);
 
 			var list = new List<LineSegment>();
-			list.Add(new LineSegment{ Type = LineSegmentType.Move, To = float2(left + tl.Reach, top) });
-			list.Add(new LineSegment{ Type = LineSegmentType.Straight, To = float2(right - tr.Reach, top) });
-			tr.Add(list, float2(right - tr.Reach, top), float2(1, 0), float2(0, 1));
-			list.Add(new LineSegment{ Type = LineSegmentType.Straight, To = float2(right, bottom - br.Reach) });
-			br.Add(list, float2(right, bottom - br.Reach), float2(0, 1), float2(-1, 0));
-			list.Add(new LineSegment{ Type = LineSegmentType.Straight, To = float2(left + bl.Reach, bottom) });
-			bl.Add(list, float2(left + bl.Reach, bottom), float2(-1, 0), float2(0, -1));
-			list.Add(new LineSegment{ Type = LineSegmentType.Straight, To = float2(left, top + tl.Reach) });
-			tl.Add(list, float2(left, top + tl.Reach), float2(0, -1), float2(1, 0));
+			list.Add(new LineSegment{ Type = LineSegmentType.Move, To = float2(left + tl.ReachX, top) });
+			list.Add(new LineSegment{ Type = LineSegmentType.Straight, To = float2(right - tr.ReachX, top) });
+			tr.Add(list, float2(right - tr.ReachX, top), float2(1, 0), float2(0, 1));
+			list.Add(new LineSegment{ Type = LineSegmentType.Straight, To = float2(right, bottom - br.ReachY) });
+			br.Add(list, float2(right, bottom - br.ReachY), float2(0, 1), float2(-1, 0));
+			list.Add(new LineSegment{ Type = LineSegmentType.Straight, To = float2(left + bl.ReachX, bottom) });
+			bl.Add(list, float2(left + bl.ReachX, bottom), float2(-1, 0), float2(0, -1));
+			list.Add(new LineSegment{ Type = LineSegmentType.Straight, To = float2(left, top + tl.ReachY) });
+			tl.Add(list, float2(left, top + tl.ReachY), float2(0, -1), float2(1, 0));
 			list.Add(new LineSegment{ Type = LineSegmentType.Close });
 			return list;
 		}
@@ -73,15 +90,17 @@ namespace Fuse.Controls
 
 			var budget = Math.Min(right - left, bottom - top) * 0.5f;
 			var smoothing = Math.Clamp(CornerSmoothing, 0.0f, 1.0f);
-			var tl = new RectangleCorner(Math.Min(Math.Max(0, radius[0] + delta), budget), smoothing, budget);
-			var tr = new RectangleCorner(Math.Min(Math.Max(0, radius[1] + delta), budget), smoothing, budget);
-			var br = new RectangleCorner(Math.Min(Math.Max(0, radius[2] + delta), budget), smoothing, budget);
-			var bl = new RectangleCorner(Math.Min(Math.Max(0, radius[3] + delta), budget), smoothing, budget);
+			var budgetX = (right - left) * 0.5f;
+			var budgetY = (bottom - top) * 0.5f;
+			var tl = MakeCorner(0, delta, radius, smoothing, budget, budgetX, budgetY);
+			var tr = MakeCorner(1, delta, radius, smoothing, budget, budgetX, budgetY);
+			var br = MakeCorner(2, delta, radius, smoothing, budget, budgetX, budgetY);
+			var bl = MakeCorner(3, delta, radius, smoothing, budget, budgetX, budgetY);
 
-			var tlStart = float2(left, top + tl.Reach);
-			var trStart = float2(right - tr.Reach, top);
-			var brStart = float2(right, bottom - br.Reach);
-			var blStart = float2(left + bl.Reach, bottom);
+			var tlStart = float2(left, top + tl.ReachY);
+			var trStart = float2(right - tr.ReachX, top);
+			var brStart = float2(right, bottom - br.ReachY);
+			var blStart = float2(left + bl.ReachX, bottom);
 
 			var up = float2(0, -1);
 			var right_ = float2(1, 0);
@@ -156,9 +175,33 @@ namespace Fuse.Controls
 		readonly float _arcMeasure;
 
 		public readonly float Reach;
+		readonly float _rx, _ry;
+		readonly bool _elliptical;
+
+		public float ReachX { get { return _elliptical ? _rx : Reach; } }
+		public float ReachY { get { return _elliptical ? _ry : Reach; } }
+
+		public RectangleCorner(float rx, float ry)
+		{
+			_rx = rx;
+			_ry = ry;
+			_elliptical = true;
+			_radius = Math.Max(rx, ry);
+			_a = _b = _c = _d = 0;
+			_arcLength = 0;
+			_arcMeasure = 0;
+			Reach = _radius;
+		}
+
+		float Along(float2 dir)
+		{
+			return dir.X != 0 ? _rx : _ry;
+		}
 
 		public RectangleCorner(float radius, float smoothing, float budget)
 		{
+			_rx = _ry = radius;
+			_elliptical = false;
 			_radius = radius;
 			_a = _b = _c = _d = 0;
 			_arcLength = radius;
@@ -202,13 +245,44 @@ namespace Fuse.Controls
 		{
 			if (_radius <= 0)
 				return start;
+			if (_elliptical)
+				return EllipseAt(start, u, v, 0.70710678f);
 			return ArcMiddle(start, u, v);
+		}
+
+		float2 EllipseAt(float2 start, float2 u, float2 v, float sine)
+		{
+			var cosine = Math.Sqrt(1 - sine * sine);
+			return start + u * (Along(u) * sine) + v * (Along(v) * (1 - cosine));
+		}
+
+		void AddElliptical(List<LineSegment> list, float2 start, float2 u, float2 v, RectangleCornerPart part)
+		{
+			var end = start + u * Along(u) + v * Along(v);
+			var radii = float2(_rx, _ry);
+			if (part != RectangleCornerPart.Second)
+			{
+				var to = part == RectangleCornerPart.Whole ? end : EllipseAt(start, u, v, 0.70710678f);
+				list.Add(new LineSegment{ Type = LineSegmentType.EllipticArc,
+					To = to, A = radii, B = float2(0),
+					Flags = LineSegmentFlags.EllipticArcSweep });
+			}
+			if (part == RectangleCornerPart.Second)
+				list.Add(new LineSegment{ Type = LineSegmentType.EllipticArc,
+					To = end, A = radii, B = float2(0),
+					Flags = LineSegmentFlags.EllipticArcSweep });
 		}
 
 		public void Add(List<LineSegment> list, float2 start, float2 u, float2 v, RectangleCornerPart part = RectangleCornerPart.Whole)
 		{
 			if (_radius <= 0)
 				return;
+
+			if (_elliptical)
+			{
+				AddElliptical(list, start, u, v, part);
+				return;
+			}
 
 			var at = start;
 			var ease = _a + _b + _c;

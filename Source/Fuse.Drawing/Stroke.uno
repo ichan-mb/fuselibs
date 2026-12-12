@@ -386,7 +386,7 @@ namespace Fuse.Drawing
 			</Rectangle>
 			```
 
-			Shapes other than @Rectangle draw the whole outline. As with dashes, a stroke with `Edges` set when the rectangle is rooted is drawn through the surface, also in a @GraphicsView.
+			Shapes other than @Rectangle draw the whole outline. A stroke with `Edges` set is drawn through the surface, also in a @GraphicsView.
 		*/
 		public StrokeEdges Edges
 		{

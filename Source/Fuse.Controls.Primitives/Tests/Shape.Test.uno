@@ -28,6 +28,62 @@ namespace Fuse.Controls.Primitives.Test
 			Assert.AreEqual(0.6f, r.CornerSmoothing);
 		}
 
+		static float2 EllipseRadii(Rectangle r)
+		{
+			foreach (var s in r.GetOutlineSegments())
+				if (s.Type == LineSegmentType.EllipticArc)
+					return s.A;
+			return float2(-1);
+		}
+
+		[Test]
+		public void EllipticalCornersUseTheirOwnRadii()
+		{
+			var r = new Rectangle();
+			r.Width = 200;
+			r.Height = 100;
+			r.CornerRadius = float4(40);
+			r.CornerRadiusY = float4(20);
+			using (var root = TestRootPanel.CreateWithChild(r))
+			{
+				Assert.AreEqual(float2(40, 20), EllipseRadii(r));
+				var segments = r.GetOutlineSegments();
+				Assert.AreEqual(float2(40, 0), segments[0].To);
+			}
+		}
+
+		[Test]
+		public void EllipticalRadiiAreLimitedToHalfTheSize()
+		{
+			var r = new Rectangle();
+			r.Width = 100;
+			r.Height = 40;
+			r.CornerRadius = float4(80);
+			r.CornerRadiusY = float4(60);
+			using (var root = TestRootPanel.CreateWithChild(r))
+				Assert.AreEqual(float2(50, 20), EllipseRadii(r));
+		}
+
+		[Test]
+		public void CircularCornersHaveNoOutline()
+		{
+			var r = new Rectangle();
+			r.CornerRadius = float4(10);
+			Assert.IsTrue(r.GetOutlineSegments() == null);
+		}
+
+		[Test]
+		public void CornerRadiusYAfterRootingNeedsSurface()
+		{
+			var r = new Rectangle();
+			using (var root = TestRootPanel.CreateWithChild(r))
+			{
+				Assert.IsFalse(r.HasSurface);
+				r.CornerRadiusY = float4(10);
+				Assert.IsTrue(r.HasSurface);
+			}
+		}
+
 		[Test]
 		public void SolidStrokeBecomesDashedAfterRooting()
 		{

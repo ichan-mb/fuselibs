@@ -52,6 +52,41 @@ namespace Fuse.Controls
 			set { SetCornerRadius(value, this); }
 		}
 
+		static Selector _cornerRadiusYName = "CornerRadiusY";
+		float4 _cornerRadiusY;
+		bool _hasCornerRadiusY;
+		/**
+			The vertical size of the rounded corners, in points, which makes them elliptical.
+
+			`CornerRadius` is then the horizontal size, and `CornerRadiusY` the vertical size, of the top-left, top-right,
+			bottom-right and bottom-left corner. As in CSS `border-radius: 40px / 20px`, a radius is limited to half the width
+			(horizontal) or half the height (vertical) of the rectangle. If it isn't set, the corners are circular.
+
+			```xml
+			<Rectangle Width="200" Height="100" Color="#3b82f6" CornerRadius="60" CornerRadiusY="30" />
+			```
+
+			Elliptical corners are drawn through the surface (also inside a @GraphicsView) and are not smoothed: `CornerSmoothing` has no effect on them. Native
+			effects such as shadows follow the elliptical outline.
+		*/
+		public float4 CornerRadiusY
+		{
+			get { return _cornerRadiusY; }
+			set
+			{
+				if (!_hasCornerRadiusY || _cornerRadiusY != value)
+				{
+					_hasCornerRadiusY = true;
+					_cornerRadiusY = value;
+					OnPropertyChanged(_cornerRadiusYName);
+					EnsureSurface();
+					InvalidateSurfacePath();
+				}
+			}
+		}
+
+		internal bool HasCornerRadiusY { get { return _hasCornerRadiusY; } }
+
 		static Selector _cornerSmoothingName = "CornerSmoothing";
 		float _cornerSmoothing;
 		/**
@@ -65,8 +100,7 @@ namespace Fuse.Controls
 			<Rectangle Width="120" Height="120" Color="#3b82f6" CornerRadius="28" CornerSmoothing="0.6" />
 			```
 
-			As with dashed strokes, a rectangle that has a smoothing is drawn through the surface (also inside a @GraphicsView), decided when it is rooted. If it
-			has no smoothing then, setting one later has no effect.
+			A rectangle that has a smoothing is drawn through the surface, also inside a @GraphicsView.
 
 			@default 0
 		*/
