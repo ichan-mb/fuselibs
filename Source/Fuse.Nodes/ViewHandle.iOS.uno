@@ -630,6 +630,7 @@ namespace Fuse.Controls.Native
 
 		public void SetBackgroundColor(float4 c)
 		{
+			ClearBackgroundGradient(NativeHandle);
 			SetBackground(NativeHandle, c.X, c.Y, c.Z, c.W);
 		}
 
@@ -638,6 +639,70 @@ namespace Fuse.Controls.Native
 		@{
 			UIView* view = (UIView*)handle;
 			[view setBackgroundColor:[UIColor colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a]];
+		@}
+
+		[Foreign(Language.ObjC)]
+		static void ClearBackgroundGradient(ObjC.Object handle)
+		@{
+			UIView* view = (UIView*)handle;
+			for (CALayer* layer in [view.layer.sublayers copy])
+				if ([layer.name isEqualToString:@"fuseBackground"])
+					[layer removeFromSuperlayer];
+		@}
+
+		public void SetBackgroundGradient(int kind, float[] colors, float[] offsets, float a, float b, float c, float d, float width, float height, float density)
+		{
+			SetBackgroundGradientImpl(NativeHandle, kind, colors, offsets, offsets.Length, a, b, c, d, width, height);
+		}
+
+		[Foreign(Language.ObjC)]
+		static void SetBackgroundGradientImpl(ObjC.Object handle, int kind, float[] colors, float[] offsets, int count, float a, float b, float c, float d, float width, float height)
+		@{
+			UIView* view = (UIView*)handle;
+			[view setBackgroundColor:[UIColor clearColor]];
+			CAGradientLayer* layer = nil;
+			for (CALayer* existing in view.layer.sublayers)
+				if ([existing.name isEqualToString:@"fuseBackground"])
+					layer = (CAGradientLayer*)existing;
+			if (layer == nil)
+			{
+				layer = [CAGradientLayer layer];
+				layer.name = @"fuseBackground";
+				[view.layer insertSublayer:layer atIndex:0];
+			}
+
+			[CATransaction begin];
+			[CATransaction setDisableActions:YES];
+			layer.frame = CGRectMake(0, 0, width, height);
+			NSMutableArray* cgColors = [NSMutableArray arrayWithCapacity:count];
+			NSMutableArray* locations = [NSMutableArray arrayWithCapacity:count];
+			for (int i = 0; i < count; i++)
+			{
+				UIColor* color = [UIColor colorWithRed:[colors[i * 4] floatValue] green:[colors[i * 4 + 1] floatValue] blue:[colors[i * 4 + 2] floatValue] alpha:[colors[i * 4 + 3] floatValue]];
+				[cgColors addObject:(id)color.CGColor];
+				[locations addObject:[NSNumber numberWithFloat:[offsets[i] floatValue]]];
+			}
+			layer.colors = cgColors;
+			layer.locations = locations;
+			if (kind == 1)
+			{
+				layer.type = kCAGradientLayerAxial;
+				layer.startPoint = CGPointMake(a / width, b / height);
+				layer.endPoint = CGPointMake(c / width, d / height);
+			}
+			else if (kind == 2)
+			{
+				layer.type = kCAGradientLayerRadial;
+				layer.startPoint = CGPointMake(a / width, b / height);
+				layer.endPoint = CGPointMake((a + c) / width, (b + c) / height);
+			}
+			else
+			{
+				layer.type = kCAGradientLayerConic;
+				layer.startPoint = CGPointMake(a / width, b / height);
+				layer.endPoint = CGPointMake(a / width + cos(c) * 0.5, b / height + sin(c) * 0.5);
+			}
+			[CATransaction commit];
 		@}
 
 		public void UpdateViewRect(float4x4 transform, float2 size, float density)

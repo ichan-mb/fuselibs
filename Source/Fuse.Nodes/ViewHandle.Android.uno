@@ -129,6 +129,39 @@ namespace Fuse.Controls.Native
 			view.setBackgroundColor(color);
 		@}
 
+		public void SetBackgroundGradient(int kind, float[] colors, float[] offsets, float a, float b, float c, float d, float width, float height, float density)
+		{
+			SetBackgroundGradientImpl(kind, colors, offsets, a, b, c, d, density);
+		}
+
+		[Foreign(Language.Java)]
+		void SetBackgroundGradientImpl(int kind, float[] colorsArray, float[] offsetsArray, float a, float b, float c, float d, float density)
+		@{
+			android.view.View view = (android.view.View)@{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()};
+			float[] components = colorsArray.copyArray();
+			float[] offsets = offsetsArray.copyArray();
+			int[] colors = new int[offsets.length];
+			for (int i = 0; i < colors.length; i++)
+				colors[i] = android.graphics.Color.argb(
+					Math.round(components[i * 4 + 3] * 255f), Math.round(components[i * 4] * 255f),
+					Math.round(components[i * 4 + 1] * 255f), Math.round(components[i * 4 + 2] * 255f));
+			android.graphics.Shader shader;
+			if (kind == 1)
+				shader = new android.graphics.LinearGradient(a * density, b * density, c * density, d * density, colors, offsets, android.graphics.Shader.TileMode.CLAMP);
+			else if (kind == 2)
+				shader = new android.graphics.RadialGradient(a * density, b * density, Math.max(c * density, 0.0001f), colors, offsets, android.graphics.Shader.TileMode.CLAMP);
+			else {
+				android.graphics.SweepGradient sweep = new android.graphics.SweepGradient(a * density, b * density, colors, offsets);
+				android.graphics.Matrix matrix = new android.graphics.Matrix();
+				matrix.setRotate((float)Math.toDegrees(c), a * density, b * density);
+				sweep.setLocalMatrix(matrix);
+				shader = sweep;
+			}
+			android.graphics.drawable.ShapeDrawable drawable = new android.graphics.drawable.ShapeDrawable(new android.graphics.drawable.shapes.RectShape());
+			drawable.getPaint().setShader(shader);
+			view.setBackground(drawable);
+		@}
+
 		public void ClearEffects()
 		{
 			_backdropBackground = null;
