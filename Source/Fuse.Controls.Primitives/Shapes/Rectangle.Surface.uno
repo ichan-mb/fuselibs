@@ -21,7 +21,7 @@ namespace Fuse.Controls
 			var solid = Fills[0] as ISolidColor;
 			if (solid == null)
 				return false;
-			var r = ConstrainedCornerRadius;
+			var r = CornerRadius;
 			if (r.X != r.Y || r.X != r.Z || r.X != r.W)
 				return false;
 			SyncWatcher();
