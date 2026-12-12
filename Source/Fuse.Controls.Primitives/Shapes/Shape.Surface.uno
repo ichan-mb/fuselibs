@@ -177,7 +177,7 @@ namespace Fuse.Controls
 				_surface.Unprepare(b);
 		}
 
-		void SyncWatcher()
+		internal void SyncWatcher()
 		{
 			Watcher.Reset();
 			//TODO: convert to indexed loop, also other places in Shape
@@ -209,7 +209,6 @@ namespace Fuse.Controls
 				cornerRadius = 0;
 				return false;
 			}
-			SyncWatcher();
 			return TryGetSimpleFill(out color, out cornerRadius);
 		}
 

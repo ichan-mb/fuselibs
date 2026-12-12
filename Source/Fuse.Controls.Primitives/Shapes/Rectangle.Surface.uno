@@ -24,6 +24,7 @@ namespace Fuse.Controls
 			var r = ConstrainedCornerRadius;
 			if (r.X != r.Y || r.X != r.Z || r.X != r.W)
 				return false;
+			SyncWatcher();
 			color = solid.Color;
 			cornerRadius = r.X;
 			return true;
