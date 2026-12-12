@@ -111,6 +111,57 @@ namespace Fuse.Drawing.Test
 			Assert.AreEqual(1, middle.W, 1e-4f);
 		}
 
+		static MeshGradient RedCentre(out MeshPoint centre)
+		{
+			var b = float4(0, 0, 1, 1);
+			centre = new MeshPoint(float4(1, 0, 0, 1));
+			return new MeshGradient(3,
+				new MeshPoint(b), new MeshPoint(b), new MeshPoint(b),
+				new MeshPoint(b), centre, new MeshPoint(b),
+				new MeshPoint(b), new MeshPoint(b), new MeshPoint(b));
+		}
+
+		[Test]
+		public void MeshWithoutOffsetsIsUnchanged()
+		{
+			MeshPoint centre;
+			var g = RedCentre(out centre);
+			var n = MeshGradient.BakedSize;
+			var before = g.BakeColors();
+			centre.X = 0.2f;
+			centre.X = 0;
+			var after = g.BakeColors();
+			for (int i = 0; i < before.Length; ++i)
+				AssertNear(before[i], after[i]);
+		}
+
+		[Test]
+		public void MovingAMeshPointMovesItsColor()
+		{
+			MeshPoint centre;
+			var g = RedCentre(out centre);
+			var n = MeshGradient.BakedSize;
+			var at = (n / 2) * n + (n * 3 / 4);
+			var home = g.BakeColors()[at].X;
+			centre.X = 0.25f;
+			var moved = g.BakeColors();
+			Assert.IsTrue(moved[at].X > home + 0.2f);
+			Assert.IsTrue(moved[(n / 2) * n + n / 4].X < g.BakeColors()[(n / 2) * n + n / 4].X + 1e-4f);
+			Assert.AreEqual(1, moved[at].W, 1e-4f);
+		}
+
+		[Test]
+		public void MovingAMeshPointNeverLeavesHoles()
+		{
+			MeshPoint centre;
+			var g = RedCentre(out centre);
+			centre.X = 0.4f;
+			centre.Y = -0.4f;
+			var colors = g.BakeColors();
+			for (int i = 0; i < colors.Length; ++i)
+				Assert.AreEqual(1, colors[i].W, 1e-4f);
+		}
+
 		[Test]
 		public void InvalidMeshUsesItsFirstColor()
 		{
