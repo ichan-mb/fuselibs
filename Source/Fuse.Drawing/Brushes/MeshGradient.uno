@@ -176,27 +176,57 @@ namespace Fuse.Drawing
 		}
 
 		float4[] _grid;
+		float2[] _offsetGrid;
+		int _gridRows;
 
 		void FillGrid()
 		{
-			if (_grid == null || _grid.Length != _points.Count)
-				_grid = new float4[_points.Count];
-			for (int i = 0; i < _grid.Length; ++i)
-				_grid[i] = _points[i].Color;
+			var count = _points.Count;
+			if (_grid == null || _grid.Length != count)
+			{
+				_grid = new float4[count];
+				_offsetGrid = new float2[count];
+			}
+			for (int i = 0; i < count; ++i)
+			{
+				var point = _points[i];
+				_grid[i] = point.Color;
+				_offsetGrid[i] = float2(point.X, point.Y);
+			}
+			_gridRows = _columns > 0 ? count / _columns : 0;
 		}
 
 		float4 Point(int column, int row)
 		{
-			column = Math.Clamp(column, 0, _columns - 1);
-			row = Math.Clamp(row, 0, Rows - 1);
+			if (column < 0) column = 0; else if (column > _columns - 1) column = _columns - 1;
+			if (row < 0) row = 0; else if (row > _gridRows - 1) row = _gridRows - 1;
 			return _grid[row * _columns + column];
+		}
+
+		static float Spline(float p0, float p1, float p2, float p3, float t, float t2, float t3)
+		{
+			return 0.5f * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3);
 		}
 
 		static float4 CatmullRom(float4 p0, float4 p1, float4 p2, float4 p3, float t)
 		{
 			var t2 = t * t;
 			var t3 = t2 * t;
-			return 0.5f * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3);
+			return float4(
+				Spline(p0.X, p1.X, p2.X, p3.X, t, t2, t3),
+				Spline(p0.Y, p1.Y, p2.Y, p3.Y, t, t2, t3),
+				Spline(p0.Z, p1.Z, p2.Z, p3.Z, t, t2, t3),
+				Spline(p0.W, p1.W, p2.W, p3.W, t, t2, t3));
+		}
+
+		static float Saturate(float v)
+		{
+			return v < 0 ? 0.0f : (v > 1 ? 1.0f : v);
+		}
+
+		static float4 Saturate(float4 c)
+		{
+			return float4(Saturate(c.X), Saturate(c.Y), Saturate(c.Z), Saturate(c.W));
 		}
 
 		/**
@@ -231,10 +261,9 @@ namespace Fuse.Drawing
 
 		float2 Offset(int column, int row)
 		{
-			column = Math.Clamp(column, 0, _columns - 1);
-			row = Math.Clamp(row, 0, Rows - 1);
-			var p = _points[row * _columns + column];
-			return float2(p.X, p.Y);
+			if (column < 0) column = 0; else if (column > _columns - 1) column = _columns - 1;
+			if (row < 0) row = 0; else if (row > _gridRows - 1) row = _gridRows - 1;
+			return _offsetGrid[row * _columns + column];
 		}
 
 		float2 CatmullRowOffsetAt(int column, int row, float fx)
@@ -243,24 +272,24 @@ namespace Fuse.Drawing
 			var b = Offset(column, row);
 			var c = Offset(column + 1, row);
 			var d = Offset(column + 2, row);
-			var r = CatmullRom(float4(a, 0, 0), float4(b, 0, 0), float4(c, 0, 0), float4(d, 0, 0), fx);
-			return float2(r.X, r.Y);
+			var t2 = fx * fx;
+			var t3 = t2 * fx;
+			return float2(Spline(a.X, b.X, c.X, d.X, fx, t2, t3), Spline(a.Y, b.Y, c.Y, d.Y, fx, t2, t3));
 		}
-
-		const int WarpSteps = 8;
 
 		void PaintWarped(float4[] image, int size)
 		{
 			var rows = Rows;
-			int nx = (_columns - 1) * WarpSteps + 1;
-			int ny = (rows - 1) * WarpSteps + 1;
+			var steps = size >= 64 ? 8 : 4;
+			int nx = (_columns - 1) * steps + 1;
+			int ny = (rows - 1) * steps + 1;
 			var pos = new float2[nx * ny];
 			var col = new float4[nx * ny];
 			var columnOf = new int[nx];
 			var fractionOf = new float[nx];
 			for (int i = 0; i < nx; ++i)
 			{
-				var u = (float)i / WarpSteps;
+				var u = (float)i / steps;
 				columnOf[i] = Math.Min((int)Math.Floor(u), _columns - 2);
 				fractionOf[i] = u - columnOf[i];
 			}
@@ -270,7 +299,7 @@ namespace Fuse.Drawing
 			var cachedRow = -1;
 			for (int j = 0; j < ny; ++j)
 			{
-				var v = (float)j / WarpSteps;
+				var v = (float)j / steps;
 				var row = Math.Min((int)Math.Floor(v), rows - 2);
 				var fy = v - row;
 				if (row != cachedRow)
@@ -290,9 +319,12 @@ namespace Fuse.Drawing
 				for (int i = 0; i < nx; ++i)
 				{
 					var o = i * 4;
-					var offset = CatmullRom(float4(rowOffsets[o], 0, 0), float4(rowOffsets[o + 1], 0, 0), float4(rowOffsets[o + 2], 0, 0), float4(rowOffsets[o + 3], 0, 0), fy);
-					pos[j * nx + i] = float2((float)i / WarpSteps / (_columns - 1) + offset.X, v / (rows - 1) + offset.Y);
-					col[j * nx + i] = Math.Clamp(CatmullRom(rowColors[o], rowColors[o + 1], rowColors[o + 2], rowColors[o + 3], fy), float4(0), float4(1));
+					var fy2 = fy * fy;
+					var fy3 = fy2 * fy;
+					var offsetX = Spline(rowOffsets[o].X, rowOffsets[o + 1].X, rowOffsets[o + 2].X, rowOffsets[o + 3].X, fy, fy2, fy3);
+					var offsetY = Spline(rowOffsets[o].Y, rowOffsets[o + 1].Y, rowOffsets[o + 2].Y, rowOffsets[o + 3].Y, fy, fy2, fy3);
+					pos[j * nx + i] = float2((float)i / steps / (_columns - 1) + offsetX, v / (rows - 1) + offsetY);
+					col[j * nx + i] = Saturate(CatmullRom(rowColors[o], rowColors[o + 1], rowColors[o + 2], rowColors[o + 3], fy));
 				}
 			}
 
@@ -308,30 +340,54 @@ namespace Fuse.Drawing
 			}
 		}
 
+		static int FloorInt(float v)
+		{
+			var i = (int)v;
+			return v < i ? i - 1 : i;
+		}
+
 		static void FillTriangle(float4[] image, int size, float2 p0, float2 p1, float2 p2, float4 c0, float4 c1, float4 c2)
 		{
-			var a = p0 * size;
-			var b = p1 * size;
-			var c = p2 * size;
-			var area = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
-			if (Math.Abs(area) < 1e-6f)
+			var ax = p0.X * size;
+			var ay = p0.Y * size;
+			var bx = p1.X * size;
+			var by = p1.Y * size;
+			var cx = p2.X * size;
+			var cy = p2.Y * size;
+			var area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+			if (area < 1e-6f && area > -1e-6f)
 				return;
+			var inverse = 1 / area;
 
-			int minX = Math.Max(0, (int)Math.Floor(Math.Min(a.X, Math.Min(b.X, c.X)) - 0.5f));
-			int maxX = Math.Min(size - 1, (int)Math.Ceil(Math.Max(a.X, Math.Max(b.X, c.X)) - 0.5f));
-			int minY = Math.Max(0, (int)Math.Floor(Math.Min(a.Y, Math.Min(b.Y, c.Y)) - 0.5f));
-			int maxY = Math.Min(size - 1, (int)Math.Ceil(Math.Max(a.Y, Math.Max(b.Y, c.Y)) - 0.5f));
+			var lowX = ax < bx ? (ax < cx ? ax : cx) : (bx < cx ? bx : cx);
+			var highX = ax > bx ? (ax > cx ? ax : cx) : (bx > cx ? bx : cx);
+			var lowY = ay < by ? (ay < cy ? ay : cy) : (by < cy ? by : cy);
+			var highY = ay > by ? (ay > cy ? ay : cy) : (by > cy ? by : cy);
+			int minX = FloorInt(lowX - 0.5f);
+			int maxX = FloorInt(highX - 0.5f) + 1;
+			int minY = FloorInt(lowY - 0.5f);
+			int maxY = FloorInt(highY - 0.5f) + 1;
+			if (minX < 0) minX = 0;
+			if (minY < 0) minY = 0;
+			if (maxX > size - 1) maxX = size - 1;
+			if (maxY > size - 1) maxY = size - 1;
 			const float eps = -0.001f;
 			for (int y = minY; y <= maxY; ++y)
-			for (int x = minX; x <= maxX; ++x)
 			{
-				var px = x + 0.5f;
 				var py = y + 0.5f;
-				var w0 = ((b.X - px) * (c.Y - py) - (b.Y - py) * (c.X - px)) / area;
-				var w1 = ((c.X - px) * (a.Y - py) - (c.Y - py) * (a.X - px)) / area;
-				var w2 = 1 - w0 - w1;
-				if (w0 >= eps && w1 >= eps && w2 >= eps)
-					image[y * size + x] = w0 * c0 + w1 * c1 + w2 * c2;
+				for (int x = minX; x <= maxX; ++x)
+				{
+					var px = x + 0.5f;
+					var w0 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) * inverse;
+					var w1 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) * inverse;
+					var w2 = 1 - w0 - w1;
+					if (w0 >= eps && w1 >= eps && w2 >= eps)
+						image[y * size + x] = float4(
+							w0 * c0.X + w1 * c1.X + w2 * c2.X,
+							w0 * c0.Y + w1 * c1.Y + w2 * c2.Y,
+							w0 * c0.Z + w1 * c1.Z + w2 * c2.Z,
+							w0 * c0.W + w1 * c1.W + w2 * c2.W);
+				}
 			}
 		}
 
@@ -383,7 +439,7 @@ namespace Fuse.Drawing
 				{
 					var o = x * 4;
 					var c = CatmullRom(rowColors[o], rowColors[o + 1], rowColors[o + 2], rowColors[o + 3], fy);
-					result[y * size + x] = Math.Clamp(c, float4(0), float4(1));
+					result[y * size + x] = Saturate(c);
 				}
 			}
 			return result;
