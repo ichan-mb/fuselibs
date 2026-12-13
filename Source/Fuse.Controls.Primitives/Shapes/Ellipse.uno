@@ -43,6 +43,8 @@ namespace Fuse.Controls
 			return CreateEllipticalSegments( ActualSize/2, ActualSize/2 );
 		}
 
+		internal override bool HitTestsGeometry { get { return false; } }
+
 		protected override void OnHitTestLocalVisual(Fuse.HitTestContext htc)
 		{
 			base.OnHitTestLocalVisual(htc);

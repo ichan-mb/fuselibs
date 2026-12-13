@@ -57,7 +57,7 @@ namespace Fuse.Effects
 		With `Fit="None"` the coordinates are points of the element and the path keeps its size. The edges are smooth. `FillRule` decides which areas
 		inside a path that crosses itself are kept.
 
-		Touches are not clipped: the element can still be hit where it is clipped away. In native views the element needs to be a container such as a @Panel, @Image does not support it.
+		Touches are clipped too: the element can not be hit where it is clipped away. In native views the element needs to be a container such as a @Panel, @Image does not support it.
 	*/
 	public sealed class ClipPath : BasicEffect
 	{
@@ -308,6 +308,14 @@ namespace Fuse.Effects
 				}
 			}
 			return result;
+		}
+
+		public override bool ClipsHitTest(float2 localPoint)
+		{
+			var size = Element.ActualSize;
+			if (size.X <= 0 || size.Y <= 0 || Parse().Count == 0)
+				return false;
+			return !GeometryHitTest.Contains(Fitted(size), localPoint, EvenOdd);
 		}
 
 		public override bool ApplyNative(INativeEffectTarget target)

@@ -331,6 +331,34 @@ namespace Fuse.Controls.Primitives.Test
 				Assert.AreEqual(0, TriggerProgress(p.WB));
 			}
 		}
+	
+		[Test]
+		[extern(MSVC) Ignore("no surface backend")]
+		public void HitTest()
+		{
+			var p = new UX.Shape.HitTest();
+			using (var root = TestRootPanel.CreateWithChild(p,int2(300,200)))
+			{
+				Assert.AreEqual(p.tri, p.GetHitWindowPoint(float2(50,80)));
+				Assert.AreEqual(null, p.GetHitWindowPoint(float2(5,20)));
+				Assert.AreEqual(null, p.GetHitWindowPoint(float2(95,20)));
+
+				Assert.AreEqual(null, p.GetHitWindowPoint(float2(150,80)));
+
+				Assert.AreEqual(p.ring, p.GetHitWindowPoint(float2(200,0) + float2(50,10)));
+				Assert.AreEqual(null, p.GetHitWindowPoint(float2(200,0) + float2(50,50)));
+				Assert.AreEqual(null, p.GetHitWindowPoint(float2(200,0) + float2(3,3)));
+
+				Assert.AreEqual(p.poly, p.GetHitWindowPoint(float2(0,100) + float2(50,70)));
+				Assert.AreEqual(null, p.GetHitWindowPoint(float2(0,100) + float2(5,10)));
+
+				Assert.AreEqual(p.star, p.GetHitWindowPoint(float2(100,100) + float2(50,50)));
+				Assert.AreEqual(null, p.GetHitWindowPoint(float2(100,100) + float2(3,3)));
+
+				Assert.AreEqual(p.curve, p.GetHitWindowPoint(float2(200,100) + float2(50,40)));
+				Assert.AreEqual(null, p.GetHitWindowPoint(float2(200,100) + float2(50,90)));
+			}
+		}
 	}
 
 }
