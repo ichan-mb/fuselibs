@@ -12,7 +12,10 @@ namespace Fuse
 		public void InvalidateVisual()
 		{
 			if (_lastInvalidate == UpdateManager.FrameIndex)
+			{
+				OnInvalidateVisualRepeated();
 				return;
+			}
 			_lastInvalidate = UpdateManager.FrameIndex;
 			OnInvalidateVisual();
 
@@ -22,6 +25,10 @@ namespace Fuse
 		}
 
 		protected virtual void OnInvalidateVisual()
+		{
+		}
+
+		protected virtual void OnInvalidateVisualRepeated()
 		{
 		}
 

@@ -35,6 +35,18 @@ namespace Fuse.Controls
 			}
 		}
 
+		protected override void OnInvalidateVisualRepeated()
+		{
+			base.OnInvalidateVisualRepeated();
+			if defined(Android||iOS)
+			{
+				if (ViewHandle != null)
+				{
+					ViewHandle.Invalidate();
+				}
+			}
+		}
+
 		protected virtual void PushPropertiesToNativeView()
 		{
 			// To be overridden in subclasses
