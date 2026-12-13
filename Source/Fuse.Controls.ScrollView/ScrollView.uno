@@ -457,6 +457,7 @@ namespace Fuse.Controls
 		{
 			OnPropertyChanged(ScrollPositionName, origin);
 
+			RaiseRecycleViewChanged();
 			var handler = ScrollPositionChanged;
 			if (handler != null)
 				handler(this, new ScrollPositionChangedArgs(ScrollPosition,arrangeOffset,

@@ -138,6 +138,7 @@ namespace Fuse.Reactive
 		protected override void OnRooted()
 		{
 			base.OnRooted();
+			RecycleRooted();
 			_watcher.Rooted();
 
 			if (_rootTemplates != null)
@@ -148,6 +149,7 @@ namespace Fuse.Reactive
 
 		protected override void OnUnrooted()
 		{
+			RecycleUnrooted();
 			_watcher.Unrooted();
 			RemoveAvailableItems();
 
@@ -553,7 +555,7 @@ namespace Fuse.Reactive
 				windowIndex--;
 			}
 
-			return this;
+			return _topSpacer ?? this;
 		}
 		bool _pendingNew;
 
@@ -767,7 +769,7 @@ namespace Fuse.Reactive
 				}
 			}
 
-			if (Reuse != InstanceReuse.None && _availableItems != null)
+			if (ReuseNodes && _availableItems != null)
 			{
 				for (int i=0; i < _availableItems.Count; ++i)
 				{
@@ -795,7 +797,7 @@ namespace Fuse.Reactive
 
 		void ScheduleRemoveAvailableItems()
 		{
-			if (Reuse == InstanceReuse.Frame)
+			if (ReuseNodes)
 			{
 				if (!_pendingAvailableItems)
 				{

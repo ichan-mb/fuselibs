@@ -188,6 +188,31 @@ namespace Fuse.Reactive
 		}
 
 		/**
+			Keeps only the rows near the visible area of the parent @ScrollView alive and reuses them while scrolling, so a long list uses a fixed amount of memory.
+
+			The `Each` needs to be in a vertical or horizontal stacking panel that is inside the `ScrollView`. All rows are expected to have the same size, measured from the first rows unless `ItemSize` is set. State kept inside a row, such as a toggled checkbox, moves along with the row object, so keep it in the data.
+		*/
+		public bool Recycle
+		{
+			get { return RecycleEnabled; }
+			set { RecycleEnabled = value; }
+		}
+
+		/** The size of a row along the scrolling direction, in points. When not set it is measured from the first rows. Only used with `Recycle`. */
+		public float ItemSize
+		{
+			get { return RecycleItemSize; }
+			set { RecycleItemSize = value; }
+		}
+
+		/** The number of extra rows kept above and below the visible area. The default is 3. Only used with `Recycle`. */
+		public int Overscan
+		{
+			get { return RecycleOverscan; }
+			set { RecycleOverscan = value; }
+		}
+
+		/**
 			The index of the first item added.
 
 			The default is 0.
