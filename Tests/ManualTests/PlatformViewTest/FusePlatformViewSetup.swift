@@ -37,8 +37,10 @@ struct SampleSwiftUIView: View {
     }
 }
 
-/// Registration bootstrap: Fuse.PlatformView looks up this exported C symbol on first use.
-@_cdecl("FusePlatformViewSetup")
-public func fusePlatformViewSetup() {
-    PlatformViewRegistry.register("SampleView", SampleSwiftUIView())
+/// Registration bootstrap: Fuse.PlatformView looks up this class by name on first use.
+@objc(FusePlatformViewSetup)
+final class SamplePlatformViews: NSObject, PlatformViewSetup {
+    static func install() {
+        PlatformViewRegistry.register("SampleView", SampleSwiftUIView())
+    }
 }

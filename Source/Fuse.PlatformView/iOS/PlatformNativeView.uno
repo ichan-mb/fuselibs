@@ -40,27 +40,14 @@ namespace Fuse.Controls.Native.iOS
 		PlatformView _host;
 		int _instanceId;
 		bool _loaded;
+		bool _loadedPending;
 
 		[UXConstructor]
 		public PlatformNativeView([UXParameter("Host")]PlatformView host) : base(Create())
 		{
 			_host = host;
 			_instanceId = NextInstanceId();
-
-			// Data is assigned before the source so that the SwiftUI view is
-			// created with the current values through PushAllData().
-			DataFloat = _host.DataFloat;
-			DataDouble = _host.DataDouble;
-			DataInteger = _host.DataInteger;
-			DataBool = _host.DataBool;
-			DataString = _host.DataString;
-			if (_host.DataObject != null)
-				Data = Json.Stringify(_host.DataObject);
-			if (_host.DataArray != null)
-				DataArray = Json.Stringify(_host.DataArray);
-
 			Source = _host.ViewName;
-			_host.PublishEnvironment(this);
 		}
 
 		public override void Dispose()
@@ -71,146 +58,88 @@ namespace Fuse.Controls.Native.iOS
 				_loaded = false;
 			}
 
-			if (_instanceId != 0)
-			{
-				DisposeView(_instanceId);
-				_instanceId = 0;
-			}
-
+			_loadedPending = false;
+			ClearSource(Handle, _instanceId);
 			base.Dispose();
 			_host = null;
 		}
 
 		void HandleLoaded()
 		{
+			_loadedPending = true;
+		}
+
+		void RaiseLoaded()
+		{
+			if (_host == null || !_loadedPending)
+				return;
+
+			_loadedPending = false;
 			_loaded = true;
 			_host.OnLoaded();
 		}
 
-		string _data;
 		/**
 			JSON object data to pass to the SwiftUI view.
 			Changes are automatically synchronized with the SwiftUI view through SwiftUIViewFactory.
 		*/
 		public string Data
 		{
-			get { return _data; }
-			set
-			{
-				if (value != _data)
-				{
-					_data = value;
-					SetData(Handle, _instanceId, value);
-				}
-			}
+			set { SetData(Handle, _instanceId, value); }
 		}
 
-		string _dataArray;
 		/**
 			JSON array data to pass to the SwiftUI view.
 			Array changes are automatically synchronized with the SwiftUI view.
 		*/
 		public string DataArray
 		{
-			get { return _dataArray; }
-			set
-			{
-				if (value != _dataArray)
-				{
-					_dataArray = value;
-					SetDataArray(Handle, _instanceId, value);
-				}
-			}
+			set { SetDataArray(Handle, _instanceId, value); }
 		}
 
-		float _dataFloat;
 		/**
 			Float data to pass to the SwiftUI view.
 			Changes are automatically synchronized with the SwiftUI view.
 		*/
 		public float DataFloat
 		{
-			get { return _dataFloat; }
-			set
-			{
-				if (value != _dataFloat)
-				{
-					_dataFloat = value;
-					SetDataFloat(Handle, _instanceId, value);
-				}
-			}
+			set { SetDataFloat(Handle, _instanceId, value); }
 		}
 
-		double _dataDouble;
 		/**
 			Double data to pass to the SwiftUI view.
 			Changes are automatically synchronized with the SwiftUI view.
 		*/
 		public double DataDouble
 		{
-			get { return _dataDouble; }
-			set
-			{
-				if (value != _dataDouble)
-				{
-					_dataDouble = value;
-					SetDataDouble(Handle, _instanceId, value);
-				}
-			}
+			set { SetDataDouble(Handle, _instanceId, value); }
 		}
 
-		int _dataInteger;
 		/**
 			Integer data to pass to the SwiftUI view.
 			Changes are automatically synchronized with the SwiftUI view.
 		*/
 		public int DataInteger
 		{
-			get { return _dataInteger; }
-			set
-			{
-				if (value != _dataInteger)
-				{
-					_dataInteger = value;
-					SetDataInteger(Handle, _instanceId, value);
-				}
-			}
+			set { SetDataInteger(Handle, _instanceId, value); }
 		}
 
-		bool _dataBool;
 		/**
 			Boolean data to pass to the SwiftUI view.
 			Changes are automatically synchronized with the SwiftUI view.
 		*/
 		public bool DataBool
 		{
-			get { return _dataBool; }
-			set
-			{
-				if (value != _dataBool)
-				{
-					_dataBool = value;
-					SetDataBool(Handle, _instanceId, value);
-				}
-			}
+			set { SetDataBool(Handle, _instanceId, value); }
 		}
 
-		string _dataString;
 		/**
 			String data to pass to the SwiftUI view.
 			Changes are automatically synchronized with the SwiftUI view.
 		*/
 		public string DataString
 		{
-			get { return _dataString; }
-			set
-			{
-				if (value != _dataString)
-				{
-					_dataString = value;
-					SetDataString(Handle, _instanceId, value ?? "");
-				}
-			}
+			set { SetDataString(Handle, _instanceId, value ?? ""); }
 		}
 
 		string _source;
@@ -226,62 +155,42 @@ namespace Fuse.Controls.Native.iOS
 			get { return _source; }
 			set
 			{
-				if (value != _source)
+				if (value == _source)
+					return;
+
+				_source = value;
+				_loadedPending = false;
+
+				if (_loaded)
 				{
-					_source = value;
-
-					if (_loaded)
-					{
-						_host.OnUnloaded();
-						_loaded = false;
-					}
-
-					if (string.IsNullOrEmpty(value))
-					{
-						ClearSource(Handle);
-					}
-					else
-					{
-						SetSource(Handle, _instanceId, value,
-							_host.OnDataIntegerChanged,
-							_host.OnDataDoubleChanged,
-							_host.OnDataFloatChanged,
-							_host.OnDataBoolChanged,
-							_host.OnDataStringChanged,
-							_host.OnDataObjectChanged,
-							_host.OnDataArrayChanged,
-							_host.TriggerEvent,
-							_host.OnViewNotFound,
-							HandleLoaded,
-							_host.OnAppeared,
-							_host.OnDisappeared);
-						PushAllData();
-					}
+					_loaded = false;
+					_host.OnUnloaded();
 				}
+
+				if (string.IsNullOrEmpty(value))
+				{
+					ClearSource(Handle, _instanceId);
+					return;
+				}
+
+				SetSource(Handle, _instanceId, value,
+					_host.OnDataIntegerChanged,
+					_host.OnDataDoubleChanged,
+					_host.OnDataFloatChanged,
+					_host.OnDataBoolChanged,
+					_host.OnDataStringChanged,
+					_host.OnDataObjectChanged,
+					_host.OnDataArrayChanged,
+					_host.TriggerEvent,
+					_host.OnViewNotFound,
+					HandleLoaded,
+					_host.OnAppeared,
+					_host.OnDisappeared);
+				_host.PublishState(this);
+
+				if (_loadedPending)
+					UpdateManager.PostAction(RaiseLoaded);
 			}
-		}
-
-		/**
-			Pushes the current data values to the SwiftUI view. Used when the native view is
-			(re)created, for example after changing ViewName.
-		*/
-		void PushAllData()
-		{
-			if (string.IsNullOrEmpty(_source))
-				return;
-
-			if (_data != null)
-				SetData(Handle, _instanceId, _data);
-			if (_dataArray != null)
-				SetDataArray(Handle, _instanceId, _dataArray);
-
-			SetDataFloat(Handle, _instanceId, _dataFloat);
-			SetDataDouble(Handle, _instanceId, _dataDouble);
-			SetDataInteger(Handle, _instanceId, _dataInteger);
-			SetDataBool(Handle, _instanceId, _dataBool);
-			SetDataString(Handle, _instanceId, _dataString ?? "");
-
-			_host.ClearPendingData();
 		}
 
 		/**
@@ -298,21 +207,12 @@ namespace Fuse.Controls.Native.iOS
 			[SwiftUIViewFactory invokeWithId:instanceId command:command arguments:arguments];
 		@}
 
-		string _environment;
 		/**
 			JSON environment overrides (color scheme, layout direction) for the SwiftUI view.
 		*/
 		public string Environment
 		{
-			get { return _environment; }
-			set
-			{
-				if (value != _environment)
-				{
-					_environment = value;
-					SetEnvironment(Handle, _instanceId, value ?? "{}");
-				}
-			}
+			set { SetEnvironment(Handle, _instanceId, value ?? "{}"); }
 		}
 
 		[Foreign(Language.ObjC)]
@@ -343,15 +243,10 @@ namespace Fuse.Controls.Native.iOS
 		@}
 
 		[Foreign(Language.ObjC)]
-		static void ClearSource(ObjC.Object handle)
+		static void ClearSource(ObjC.Object handle, int instanceId)
 		@{
 			SwiftUIHostingContainer* swiftUIHostingContainer = (SwiftUIHostingContainer*)handle;
 			swiftUIHostingContainer.hostingController = nil;
-		@}
-
-		[Foreign(Language.ObjC)]
-		static void DisposeView(int instanceId)
-		@{
 			[SwiftUIViewFactory disposeWithId:instanceId];
 		@}
 

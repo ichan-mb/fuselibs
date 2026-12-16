@@ -16,8 +16,8 @@ uno build -t=ios-sim PlatformViewTest.unoproj
 
 ## Registration
 
-- **iOS:** `FusePlatformViewSetup.swift` exports the `FusePlatformViewSetup` C symbol, which
-  the package calls on first use to register `SampleView`.
+- **iOS:** `FusePlatformViewSetup.swift` provides the `FusePlatformViewSetup` class, whose
+  `install()` the package calls on first use to register `SampleView`.
 - **Android:** `PlatformViewSetup.kt` provides `com.fuse.platformview.PlatformViewSetup.install()`,
   which the package invokes reflectively on first use.
 
@@ -31,7 +31,7 @@ The screen exercises:
 - Fuse → native commands (`invoke` / `onCommand`).
 - Lifecycle events (`Loaded`, `Appeared`, `Disappeared`, `Unloaded`).
 - `DataUpdateMode="Batched"` updates.
-- Intrinsic sizing (`Height="Auto"`).
+- Intrinsic sizing (no `Width`/`Height` set).
 - Accessibility label/hint.
 - `ColorScheme` / `LayoutDirection` overrides.
 - A missing `ViewName` to confirm the diagnostic.

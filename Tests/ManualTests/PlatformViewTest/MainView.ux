@@ -62,7 +62,6 @@
                                             Appeared="{onAppeared}"
                                             Disappeared="{onDisappeared}"
                                             Unloaded="{onUnloaded}"
-                                            Height="Auto"
                                             MinHeight="120" />
 
                 <!-- Exercises: independent per-instance state with the same ViewName. -->

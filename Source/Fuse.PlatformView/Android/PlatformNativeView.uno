@@ -27,23 +27,13 @@ namespace Fuse.Controls.Native.Android
 
 		PlatformView _host;
 		bool _loaded;
+		bool _loadedPending;
 
 		[UXConstructor]
 		public PlatformNativeView([UXParameter("Host")]PlatformView host) : base(Create())
 		{
 			_host = host;
 			Source = _host.ViewName;
-			if (_host.DataObject != null)
-				Data = Json.Stringify(_host.DataObject);
-			if (_host.DataArray != null)
-				DataArray = Json.Stringify(_host.DataArray);
-			DataFloat = _host.DataFloat;
-			DataDouble = _host.DataDouble;
-			DataInteger = _host.DataInteger;
-			DataBool = _host.DataBool;
-			DataString = _host.DataString;
-
-			_host.PublishEnvironment(this);
 		}
 
 		public override void Dispose()
@@ -54,6 +44,7 @@ namespace Fuse.Controls.Native.Android
 				_loaded = false;
 			}
 
+			_loadedPending = false;
 			DisposeContainer(Handle);
 			base.Dispose();
 			_host = null;
@@ -61,134 +52,80 @@ namespace Fuse.Controls.Native.Android
 
 		void HandleLoaded()
 		{
+			_loadedPending = true;
+		}
+
+		void RaiseLoaded()
+		{
+			if (_host == null || !_loadedPending)
+				return;
+
+			_loadedPending = false;
 			_loaded = true;
 			_host.OnLoaded();
 		}
 
-		string _data;
 		/**
 			JSON object data to pass to the Jetpack Compose view.
 			Changes are automatically synchronized with the Compose view through ComposeContainer.
 		*/
 		public string Data
 		{
-			get { return _data; }
-			set
-			{
-				if (value != _data)
-				{
-					_data = value;
-					SetDataObject(Handle, value);
-				}
-			}
+			set { SetDataObject(Handle, value); }
 		}
 
-		string _dataArray;
 		/**
 			JSON array data to pass to the Jetpack Compose view.
 			Changes are automatically synchronized with the Compose view.
 		*/
 		public string DataArray
 		{
-			get { return _dataArray; }
-			set
-			{
-				if (value != _dataArray)
-				{
-					_dataArray = value;
-					SetDataArray(Handle, value);
-				}
-			}
+			set { SetDataArray(Handle, value); }
 		}
 
-		float _dataFloat;
 		/**
 			Float data to pass to the Jetpack Compose view.
 			Changes are automatically synchronized with the Compose view.
 		*/
 		public float DataFloat
 		{
-			get { return _dataFloat; }
-			set
-			{
-				if (value != _dataFloat)
-				{
-					_dataFloat = value;
-					SetDataFloat(Handle, value);
-				}
-			}
+			set { SetDataFloat(Handle, value); }
 		}
 
-		double _dataDouble;
 		/**
 			Double data to pass to the Jetpack Compose view.
 			Changes are automatically synchronized with the Compose view.
 		*/
 		public double DataDouble
 		{
-			get { return _dataDouble; }
-			set
-			{
-				if (value != _dataDouble)
-				{
-					_dataDouble = value;
-					SetDataDouble(Handle, value);
-				}
-			}
+			set { SetDataDouble(Handle, value); }
 		}
 
-		int _dataInteger;
 		/**
 			Integer data to pass to the Jetpack Compose view.
 			Changes are automatically synchronized with the Compose view.
 		*/
 		public int DataInteger
 		{
-			get { return _dataInteger; }
-			set
-			{
-				if (value != _dataInteger)
-				{
-					_dataInteger = value;
-					SetDataInteger(Handle, value);
-				}
-			}
+			set { SetDataInteger(Handle, value); }
 		}
 
-		bool _dataBool;
 		/**
 			Boolean data to pass to the Jetpack Compose view.
 			Changes are automatically synchronized with the Compose view.
 		*/
 		public bool DataBool
 		{
-			get { return _dataBool; }
-			set
-			{
-				if (value != _dataBool)
-				{
-					_dataBool = value;
-					SetDataBool(Handle, value);
-				}
-			}
+			set { SetDataBool(Handle, value); }
 		}
 
-		string _dataString;
 		/**
 			String data to pass to the Jetpack Compose view.
 			Changes are automatically synchronized with the Compose view.
 		*/
 		public string DataString
 		{
-			get { return _dataString; }
-			set
-			{
-				if (value != _dataString)
-				{
-					_dataString = value;
-					SetDataString(Handle, value ?? "");
-				}
-			}
+			set { SetDataString(Handle, value ?? ""); }
 		}
 
 		string _source;
@@ -203,37 +140,41 @@ namespace Fuse.Controls.Native.Android
 			get { return _source; }
 			set
 			{
-				if (value != _source)
+				if (value == _source)
+					return;
+
+				_source = value;
+				_loadedPending = false;
+
+				if (_loaded)
 				{
-					_source = value;
-
-					if (_loaded)
-					{
-						_host.OnUnloaded();
-						_loaded = false;
-					}
-
-					if (string.IsNullOrEmpty(value))
-					{
-						ClearSource(Handle);
-					}
-					else
-					{
-						SetSource(Handle, value,
-							_host.OnDataIntegerChanged,
-							_host.OnDataDoubleChanged,
-							_host.OnDataFloatChanged,
-							_host.OnDataBoolChanged,
-							_host.OnDataStringChanged,
-							_host.OnDataObjectChanged,
-							_host.OnDataArrayChanged,
-							_host.TriggerEvent,
-							_host.OnViewNotFound,
-							HandleLoaded,
-							_host.OnAppeared,
-							_host.OnDisappeared);
-					}
+					_loaded = false;
+					_host.OnUnloaded();
 				}
+
+				if (string.IsNullOrEmpty(value))
+				{
+					ClearSource(Handle);
+					return;
+				}
+
+				SetSource(Handle, value,
+					_host.OnDataIntegerChanged,
+					_host.OnDataDoubleChanged,
+					_host.OnDataFloatChanged,
+					_host.OnDataBoolChanged,
+					_host.OnDataStringChanged,
+					_host.OnDataObjectChanged,
+					_host.OnDataArrayChanged,
+					_host.TriggerEvent,
+					_host.OnViewNotFound,
+					HandleLoaded,
+					_host.OnAppeared,
+					_host.OnDisappeared);
+				_host.PublishState(this);
+
+				if (_loadedPending)
+					UpdateManager.PostAction(RaiseLoaded);
 			}
 		}
 
@@ -252,21 +193,12 @@ namespace Fuse.Controls.Native.Android
 			composeView.invoke(command, arguments);
 		@}
 
-		string _environment;
 		/**
 			JSON environment overrides (color scheme, layout direction) for the Compose view.
 		*/
 		public string Environment
 		{
-			get { return _environment; }
-			set
-			{
-				if (value != _environment)
-				{
-					_environment = value;
-					SetEnvironment(Handle, value ?? "{}");
-				}
-			}
+			set { SetEnvironment(Handle, value ?? "{}"); }
 		}
 
 		[Foreign(Language.Java)]

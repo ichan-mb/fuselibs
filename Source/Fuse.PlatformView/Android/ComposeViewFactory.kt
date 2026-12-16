@@ -5,6 +5,7 @@ import android.util.AttributeSet
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -111,11 +112,36 @@ class PlatformViewData() : ViewModel() {
     /** General event callback for custom events from Compose views */
     var onCallbackReceived: (String, String) -> Unit = { _, _ -> }
 
+    private var commandHandler: ((String, String) -> Unit)? = null
+    private val pendingCommands = ArrayList<Pair<String, String>>()
+    private var commandsHeld = true
+
     /**
      * Invoked when Fuse sends a command to this native view via `PlatformView.Invoke`.
      * The first argument is the command name, the second is the JSON arguments (or an empty string).
+     * Commands sent before a handler is assigned are delivered when it is assigned.
      */
-    var onCommand: (String, String) -> Unit = { _, _ -> }
+    var onCommand: (String, String) -> Unit
+        get() = commandHandler ?: { _, _ -> }
+        set(value) {
+            commandHandler = value
+            if (!commandsHeld) deliverPendingCommands()
+        }
+
+    private fun deliverPendingCommands() {
+        val handler = commandHandler ?: return
+        val pending = ArrayList(pendingCommands)
+        pendingCommands.clear()
+        for ((command, arguments) in pending) {
+            handler(command, arguments)
+        }
+    }
+
+    /** Delivers commands queued while the content was being composed. */
+    fun releaseCommands() {
+        commandsHeld = false
+        deliverPendingCommands()
+    }
 
     /** Invoked when this native view becomes visible. */
     var onAppeared: () -> Unit = {}
@@ -204,7 +230,9 @@ class PlatformViewData() : ViewModel() {
         onObjectReceived = {}
         onArrayReceived = {}
         onCallbackReceived = { _, _ -> }
-        onCommand = { _, _ -> }
+        commandHandler = null
+        pendingCommands.clear()
+        commandsHeld = true
         onAppeared = {}
         onDisappeared = {}
     }
@@ -221,11 +249,16 @@ class PlatformViewData() : ViewModel() {
 
     /** Delivers a command sent from Fuse to this native view. */
     fun invoke(command: String, arguments: String) {
-        onCommand(command, arguments)
+        val handler = commandHandler
+        if (handler != null) {
+            handler(command, arguments)
+        } else if (pendingCommands.size < 32) {
+            pendingCommands.add(Pair(command, arguments))
+        }
     }
 
     /** Applies environment overrides supplied by Fuse. */
-    fun setEnvironment(newEnvironment: Map<String, Any?>) {
+    fun applyEnvironment(newEnvironment: Map<String, Any?>) {
         environment = newEnvironment
     }
 
@@ -381,10 +414,11 @@ class ComposeContainer @JvmOverloads constructor(context: Context, attrs: Attrib
             appearedCallback: () -> Unit,
             disappearedCallback: () -> Unit
     ) {
+        platformData.clearCallbacks()
         val content = PlatformViewRegistry.find(name)
         if (content == null) {
             onViewNotFound(name)
-            composeView.setContent { }
+            composeView.disposeComposition()
             return
         }
 
@@ -403,6 +437,7 @@ class ComposeContainer @JvmOverloads constructor(context: Context, attrs: Attrib
         platformData.onAppeared = appearedCallback
         platformData.onDisappeared = disappearedCallback
 
+        composeView.disposeComposition()
         composeView.setContent {
             val layoutDirection = when (platformData.environment["layoutDirection"]) {
                 "rtl" -> LayoutDirection.Rtl
@@ -416,6 +451,10 @@ class ComposeContainer @JvmOverloads constructor(context: Context, attrs: Attrib
                     onDispose { platformData.onDisappeared() }
                 }
                 content(platformData)
+                DisposableEffect(Unit) {
+                    platformData.releaseCommands()
+                    onDispose { }
+                }
             }
         }
 
@@ -481,7 +520,7 @@ class ComposeContainer @JvmOverloads constructor(context: Context, attrs: Attrib
         } catch (e: Exception) {
             emptyMap()
         }
-        platformData.setEnvironment(map)
+        platformData.applyEnvironment(map)
         contentDescription = map["accessibilityLabel"] as? String
     }
 
@@ -518,7 +557,7 @@ class ComposeContainer @JvmOverloads constructor(context: Context, attrs: Attrib
     /** Removes the current Compose content and stops notifying Fuse. */
     fun clearView() {
         platformData.clearCallbacks()
-        composeView.setContent { }
+        composeView.disposeComposition()
     }
 
     /** Releases all callbacks and content associated with this container. */
@@ -593,6 +632,9 @@ private fun Any?.toJsonValue(): Any {
         }
         return json
     }
+
+    if (this is Double && !this.isFinite()) return JSONObject.NULL
+    if (this is Float && !this.isFinite()) return JSONObject.NULL
 
     return this
 }

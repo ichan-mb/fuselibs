@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 import SwiftUI
 import UIKit
@@ -13,6 +12,11 @@ import UIKit
 /// Prefer `PlatformViewRegistry.register` over assigning directly.
 public var viewRegistration: [String: AnyView] = [:]
 
+/// Implemented by the app class that registers its SwiftUI views.
+@objc public protocol PlatformViewSetup {
+    static func install()
+}
+
 /// Registration API for SwiftUI views embedded in Fuse.
 ///
 /// Views should be registered before a `PlatformView` with the same `ViewName` is created.
@@ -20,32 +24,28 @@ public var viewRegistration: [String: AnyView] = [:]
 /// ```swift
 /// PlatformViewRegistry.register("MyView", MyView())
 /// ```
-@MainActor
 public final class PlatformViewRegistry {
     private init() {}
 
     private static var didBootstrap = false
 
-    /// Runs the app-provided `FusePlatformViewSetup` hook once, if present.
+    /// Runs the app-provided setup class once, if present.
     ///
-    /// Apps register their views by exporting a C function named `FusePlatformViewSetup`, for example:
+    /// Apps register their views in an `@objc(FusePlatformViewSetup)` class that conforms to
+    /// `PlatformViewSetup`, for example:
     /// ```swift
-    /// @_cdecl("FusePlatformViewSetup")
-    /// public func fusePlatformViewSetup() {
-    ///     PlatformViewRegistry.register("MyView", MyView())
+    /// @objc(FusePlatformViewSetup)
+    /// final class AppPlatformViews: NSObject, PlatformViewSetup {
+    ///     static func install() {
+    ///         PlatformViewRegistry.register("MyView", MyView())
+    ///     }
     /// }
     /// ```
     private static func bootstrapIfNeeded() {
         if didBootstrap { return }
         didBootstrap = true
 
-        guard let handle = dlopen(nil, RTLD_NOW) else { return }
-        defer { dlclose(handle) }
-
-        guard let symbol = dlsym(handle, "FusePlatformViewSetup") else { return }
-
-        typealias SetupFunction = @convention(c) () -> Void
-        unsafeBitCast(symbol, to: SetupFunction.self)()
+        (NSClassFromString("FusePlatformViewSetup") as? PlatformViewSetup.Type)?.install()
     }
 
     /// Registers a SwiftUI view under the given name.
@@ -155,9 +155,46 @@ public class PlatformViewData: ObservableObject {
     /// General event callback for custom events from SwiftUI views
     var callback: (String?, String?) -> Void
 
+    private var commandHandler: ((String, String) -> Void)?
+    private var pendingCommands: [(String, String)] = []
+
     /// Invoked when Fuse sends a command to this native view via `PlatformView.Invoke`.
     /// The first argument is the command name, the second is the JSON arguments (or an empty string).
-    var onCommand: (String, String) -> Void = { _, _ in }
+    /// Commands sent before a handler is assigned are delivered when it is assigned.
+    var onCommand: (String, String) -> Void {
+        get { commandHandler ?? { _, _ in } }
+        set {
+            commandHandler = newValue
+            let pending = pendingCommands
+            pendingCommands = []
+            for (command, arguments) in pending {
+                newValue(command, arguments)
+            }
+        }
+    }
+
+    func deliver(command: String, arguments: String) {
+        if let handler = commandHandler {
+            handler(command, arguments)
+        } else if pendingCommands.count < 32 {
+            pendingCommands.append((command, arguments))
+        }
+    }
+
+    func releaseCallbacks() {
+        integerCallback = { _ in }
+        doubleCallback = { _ in }
+        floatCallback = { _ in }
+        boolCallback = { _ in }
+        stringCallback = { _ in }
+        objectCallback = { _ in }
+        arrayCallback = { _ in }
+        callback = { _, _ in }
+        commandHandler = nil
+        pendingCommands = []
+        onAppear = {}
+        onDisappear = {}
+    }
 
     /// Invoked when the native view becomes visible.
     var onAppear: () -> Void = {}
@@ -214,7 +251,7 @@ public class PlatformViewData: ObservableObject {
     private static func jsonString(from value: Any) -> String? {
         guard JSONSerialization.isValidJSONObject(value),
             let jsonData = try? JSONSerialization.data(
-                withJSONObject: value, options: [.prettyPrinted]),
+                withJSONObject: value),
             let jsonString = String(data: jsonData, encoding: .utf8)
         else {
             return nil
@@ -247,11 +284,19 @@ struct PlatformViewEnvironment: ViewModifier {
         }
 
         if let label = model.environment["accessibilityLabel"] as? String, !label.isEmpty {
-            result = AnyView(result.accessibilityLabel(Text(label)))
+            if #available(iOS 14.0, *) {
+                result = AnyView(result.accessibilityLabel(Text(label)))
+            } else {
+                result = AnyView(result.accessibility(label: Text(label)))
+            }
         }
 
         if let hint = model.environment["accessibilityHint"] as? String, !hint.isEmpty {
-            result = AnyView(result.accessibilityHint(Text(hint)))
+            if #available(iOS 14.0, *) {
+                result = AnyView(result.accessibilityHint(Text(hint)))
+            } else {
+                result = AnyView(result.accessibility(hint: Text(hint)))
+            }
         }
 
         return result
@@ -313,6 +358,7 @@ struct PlatformViewEnvironment: ViewModifier {
             eventCallback: eventCallback)
         platformViewDataModel.onAppear = appearedCallback
         platformViewDataModel.onDisappear = disappearedCallback
+        platformData[id]?.releaseCallbacks()
         platformData[id] = platformViewDataModel
 
         let content: AnyView
@@ -338,7 +384,7 @@ struct PlatformViewEnvironment: ViewModifier {
     ///
     /// - Parameter id: The instance id to release
     @objc public static func dispose(id: Int32) {
-        platformData.removeValue(forKey: id)
+        platformData.removeValue(forKey: id)?.releaseCallbacks()
     }
 
     /// Updates object or array data for the specified SwiftUI view instance.
@@ -425,7 +471,7 @@ struct PlatformViewEnvironment: ViewModifier {
     ///   - command: The command name
     ///   - arguments: JSON arguments supplied by Fuse, or an empty string
     @objc public static func invoke(id: Int32, command: String, arguments: String) {
-        platformData[id]?.onCommand(command, arguments)
+        platformData[id]?.deliver(command: command, arguments: arguments)
     }
 
     /// Applies environment overrides (color scheme, layout direction) to the specified view.

@@ -201,7 +201,7 @@ namespace Fuse.Controls
 		*/
 		public void Invoke(string command)
 		{
-			InvokeCommand(command, null);
+			Invoke(command, (object)null);
 		}
 
 		/**
@@ -290,7 +290,10 @@ namespace Fuse.Controls
 			}
 		}
 
-		internal void ClearPendingData()
+		string _objectJson;
+		string _arrayJson;
+
+		void ClearPendingData()
 		{
 			_stringDirty = false;
 			_boolDirty = false;
@@ -313,60 +316,77 @@ namespace Fuse.Controls
 			}
 
 			if (_stringDirty)
-			{
 				pnv.DataString = _dataString ?? "";
-				_stringDirty = false;
-			}
 
 			if (_boolDirty)
-			{
 				pnv.DataBool = _dataBool;
-				_boolDirty = false;
-			}
 
 			if (_integerDirty)
-			{
 				pnv.DataInteger = _dataInteger;
-				_integerDirty = false;
-			}
 
 			if (_floatDirty)
-			{
 				pnv.DataFloat = _dataFloat;
-				_floatDirty = false;
-			}
 
 			if (_doubleDirty)
-			{
 				pnv.DataDouble = _dataDouble;
-				_doubleDirty = false;
-			}
 
 			if (_objectDirty)
 			{
-				try
+				var json = ToJson(_dataObject, "{}", "DataObject");
+				if (json != null && json != _objectJson)
 				{
-					pnv.Data = _dataObject != null ? Json.Stringify(_dataObject) : "{}";
+					_objectJson = json;
+					pnv.Data = json;
 				}
-				catch (Exception e)
-				{
-					Fuse.Diagnostics.UserError("PlatformView could not serialize DataObject: " + e.Message, this);
-				}
-				_objectDirty = false;
 			}
 
 			if (_arrayDirty)
 			{
-				try
+				var json = ToJson(_dataArray, "[]", "DataArray");
+				if (json != null && json != _arrayJson)
 				{
-					pnv.DataArray = _dataArray != null ? Json.Stringify(_dataArray) : "[]";
+					_arrayJson = json;
+					pnv.DataArray = json;
 				}
-				catch (Exception e)
-				{
-					Fuse.Diagnostics.UserError("PlatformView could not serialize DataArray: " + e.Message, this);
-				}
-				_arrayDirty = false;
 			}
+
+			ClearPendingData();
+		}
+
+		string ToJson(object value, string empty, string property)
+		{
+			if (value == null)
+				return empty;
+
+			try
+			{
+				return Json.Stringify(value);
+			}
+			catch (Exception e)
+			{
+				Fuse.Diagnostics.UserError("PlatformView could not serialize " + property + ": " + e.Message, this);
+				return null;
+			}
+		}
+
+		internal void PublishState(IPlatformView view)
+		{
+			view.Environment = BuildEnvironment();
+			view.DataString = _dataString ?? "";
+			view.DataBool = _dataBool;
+			view.DataInteger = _dataInteger;
+			view.DataFloat = _dataFloat;
+			view.DataDouble = _dataDouble;
+
+			_objectJson = _dataObject != null ? ToJson(_dataObject, "{}", "DataObject") : null;
+			if (_objectJson != null)
+				view.Data = _objectJson;
+
+			_arrayJson = _dataArray != null ? ToJson(_dataArray, "[]", "DataArray") : null;
+			if (_arrayJson != null)
+				view.DataArray = _arrayJson;
+
+			ClearPendingData();
 		}
 
 		Dictionary<string, object> _arguments;
@@ -544,12 +564,6 @@ namespace Fuse.Controls
 			return Json.Stringify(env);
 		}
 
-		internal void PublishEnvironment(IPlatformView view)
-		{
-			if (view != null)
-				view.Environment = BuildEnvironment();
-		}
-
 		void PushEnvironment()
 		{
 			var pnv = PlatformNativeView;
@@ -573,21 +587,16 @@ namespace Fuse.Controls
 
 		public void SetDataString(string data, IPropertyListener origin)
 		{
-			UpdateDataString(data, origin);
+			if (data == _dataString)
+				return;
+
+			_dataString = data;
+			OnPropertyChanged(_dataStringName, origin);
 			if (origin == null)
 				return;
 
 			_stringDirty = true;
 			RequestDataPush();
-		}
-
-		void UpdateDataString(string data, IPropertyListener origin)
-		{
-			if (data != _dataString)
-			{
-				_dataString = data;
-				OnPropertyChanged(_dataStringName, origin);
-			}
 		}
 
 		static Selector _dataBoolName = "DataBool";
@@ -606,21 +615,16 @@ namespace Fuse.Controls
 
 		public void SetDataBool(bool data, IPropertyListener origin)
 		{
-			UpdateDataBool(data, origin);
+			if (data == _dataBool)
+				return;
+
+			_dataBool = data;
+			OnPropertyChanged(_dataBoolName, origin);
 			if (origin == null)
 				return;
 
 			_boolDirty = true;
 			RequestDataPush();
-		}
-
-		void UpdateDataBool(bool data, IPropertyListener origin)
-		{
-			if (data != _dataBool)
-			{
-				_dataBool = data;
-				OnPropertyChanged(_dataBoolName, origin);
-			}
 		}
 
 		static Selector _dataIntegerName = "DataInteger";
@@ -639,21 +643,16 @@ namespace Fuse.Controls
 
 		public void SetDataInteger(int data, IPropertyListener origin)
 		{
-			UpdateDataInteger(data, origin);
+			if (data == _dataInteger)
+				return;
+
+			_dataInteger = data;
+			OnPropertyChanged(_dataIntegerName, origin);
 			if (origin == null)
 				return;
 
 			_integerDirty = true;
 			RequestDataPush();
-		}
-
-		void UpdateDataInteger(int data, IPropertyListener origin)
-		{
-			if (data != _dataInteger)
-			{
-				_dataInteger = data;
-				OnPropertyChanged(_dataIntegerName, origin);
-			}
 		}
 
 		static Selector _dataFloatName = "DataFloat";
@@ -672,21 +671,16 @@ namespace Fuse.Controls
 
 		public void SetDataFloat(float data, IPropertyListener origin)
 		{
-			UpdateDataFloat(data, origin);
+			if (data == _dataFloat)
+				return;
+
+			_dataFloat = data;
+			OnPropertyChanged(_dataFloatName, origin);
 			if (origin == null)
 				return;
 
 			_floatDirty = true;
 			RequestDataPush();
-		}
-
-		void UpdateDataFloat(float data, IPropertyListener origin)
-		{
-			if (data != _dataFloat)
-			{
-				_dataFloat = data;
-				OnPropertyChanged(_dataFloatName, origin);
-			}
 		}
 
 		static Selector _dataDoubleName = "DataDouble";
@@ -705,21 +699,16 @@ namespace Fuse.Controls
 
 		public void SetDataDouble(double data, IPropertyListener origin)
 		{
-			UpdateDataDouble(data, origin);
+			if (data == _dataDouble)
+				return;
+
+			_dataDouble = data;
+			OnPropertyChanged(_dataDoubleName, origin);
 			if (origin == null)
 				return;
 
 			_doubleDirty = true;
 			RequestDataPush();
-		}
-
-		void UpdateDataDouble(double data, IPropertyListener origin)
-		{
-			if (data != _dataDouble)
-			{
-				_dataDouble = data;
-				OnPropertyChanged(_dataDoubleName, origin);
-			}
 		}
 
 		static Selector _dataObjectName = "DataObject";
@@ -738,21 +727,17 @@ namespace Fuse.Controls
 
 		public void SetDataObject(object data, IPropertyListener origin)
 		{
-			UpdateDataObject(data, origin);
-			if (origin == null)
-				return;
-
-			_objectDirty = true;
-			RequestDataPush();
-		}
-
-		void UpdateDataObject(object data, IPropertyListener origin)
-		{
 			if (data != _dataObject)
 			{
 				_dataObject = data;
 				OnPropertyChanged(_dataObjectName, origin);
 			}
+
+			if (origin == null)
+				return;
+
+			_objectDirty = true;
+			RequestDataPush();
 		}
 
 		static Selector _dataArrayName = "DataArray";
@@ -771,21 +756,17 @@ namespace Fuse.Controls
 
 		public void SetDataArray(object data, IPropertyListener origin)
 		{
-			UpdateDataArray(data, origin);
-			if (origin == null)
-				return;
-
-			_arrayDirty = true;
-			RequestDataPush();
-		}
-
-		void UpdateDataArray(object data, IPropertyListener origin)
-		{
 			if (data != _dataArray)
 			{
 				_dataArray = data;
 				OnPropertyChanged(_dataArrayName, origin);
 			}
+
+			if (origin == null)
+				return;
+
+			_arrayDirty = true;
+			RequestDataPush();
 		}
 
 		static Selector _viewNameSelector = "ViewName";
@@ -810,10 +791,7 @@ namespace Fuse.Controls
 			UpdateViewName(viewName, origin);
 			var pnv = PlatformNativeView;
 			if (pnv != null)
-			{
 				pnv.Source = viewName;
-				pnv.Environment = BuildEnvironment();
-			}
 		}
 
 		void UpdateViewName(string viewName, IPropertyListener origin)
@@ -934,6 +912,7 @@ namespace Fuse.Controls
 				return;
 			}
 
+			_objectJson = newValue;
 			SetDataObject(parsed, null);
 		}
 
@@ -950,12 +929,15 @@ namespace Fuse.Controls
 				return;
 			}
 
+			_arrayJson = newValue;
 			SetDataArray(parsed, null);
 		}
 
+		internal IPlatformView Backend;
+
 		IPlatformView PlatformNativeView
 		{
-			get { return (IPlatformView)NativeView; }
+			get { return Backend ?? (NativeView as IPlatformView); }
 		}
 	}
 

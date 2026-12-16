@@ -3,6 +3,9 @@
   "description": "Fuse Platform Views",
   "publisher": "Fuse Open",
   "outputType": "library",
+  "internalsVisibleTo": [
+    "FusePlatformViewTests"
+  ],
   "projects": [
     "../Fuse.Common/Fuse.Common.unoproj",
     "../Fuse.Controls.Native/Fuse.Controls.Native.unoproj",

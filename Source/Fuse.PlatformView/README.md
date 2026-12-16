@@ -111,7 +111,8 @@ MyView.invoke("scrollToTop");
 MyView.invoke("selectItem", { index: 3 });
 ```
 
-The native view receives commands through `PlatformViewData.onCommand`:
+Commands sent before the native view has assigned `onCommand` are queued (up to 32) and delivered
+as soon as it does. The native view receives commands through `PlatformViewData.onCommand`:
 
 ```swift
 // SwiftUI
@@ -144,17 +145,18 @@ DisposableEffect(Unit) {
               Unloaded="{onUnloaded}" />
 ```
 
-- `Loaded` — the native view was created and is ready for data and commands.
+- `Loaded` — the native view was created and has received its initial data. Raised on the frame
+  after creation, so handlers can call `invoke` right away.
 - `Appeared` — the native view became visible.
 - `Disappeared` — the native view is no longer visible.
 - `Unloaded` — the native view was disposed.
 
 ### Sizing
 
-The native view reports its intrinsic content size, so dimensions can be set to `Auto`:
+The native view reports its intrinsic content size, so leave `Width` and `Height` unset to size the view to its content:
 
 ```xml
-<PlatformView ViewName="MyCustomView" Height="Auto" />
+<PlatformView ViewName="MyCustomView" />
 ```
 
 ### Arguments
@@ -272,13 +274,15 @@ struct MyCustomView: View {
 PlatformViewRegistry.register("MyCustomView", MyCustomView())
 ```
 
-To avoid depending on a specific app-init hook, export the setup symbol instead — the package
-calls it on first use:
+To avoid depending on a specific app-init hook, provide a setup class named `FusePlatformViewSetup` — the
+package looks it up on first use:
 
 ```swift
-@_cdecl("FusePlatformViewSetup")
-public func fusePlatformViewSetup() {
-    PlatformViewRegistry.register("MyCustomView", MyCustomView())
+@objc(FusePlatformViewSetup)
+final class AppPlatformViews: NSObject, PlatformViewSetup {
+    static func install() {
+        PlatformViewRegistry.register("MyCustomView", MyCustomView())
+    }
 }
 ```
 

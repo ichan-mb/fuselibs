@@ -13,19 +13,20 @@
 	@synthesize hostingController = _hostingController;
 
 	/**
-		Finds the nearest UIViewController in the responder chain, falling back to the key
-		window's root view controller when the container is not yet part of the view hierarchy.
+		Finds the nearest UIViewController in the responder chain, falling back to the window's
+		root view controller. Returns nil while the container is not in a window.
 	*/
 	- (UIViewController *)fuse_parentViewController {
+		UIWindow *window = self.window;
+		if (window == nil)
+			return nil;
+
 		UIResponder *responder = self;
 		while ((responder = [responder nextResponder]) != nil) {
 			if ([responder isKindOfClass:[UIViewController class]])
 				return (UIViewController *)responder;
 		}
 
-		UIWindow *window = self.window;
-		if (window == nil)
-			window = [UIApplication sharedApplication].keyWindow;
 		return window.rootViewController;
 	}
 
