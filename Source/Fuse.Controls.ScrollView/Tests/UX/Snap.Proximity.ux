@@ -1,0 +1,13 @@
+<ScrollView ux:Class="UX.SnapProximity" Width="100" Height="200">
+	<StackPanel>
+		<Panel ux:Name="p0" Height="100" Color="#F00"/>
+		<Panel ux:Name="p1" Height="60" Color="#F00"/>
+		<Panel ux:Name="p2" Height="140" Color="#F00"/>
+		<Panel ux:Name="p3" Height="80" Color="#F00"/>
+		<Panel ux:Name="p4" Height="120" Color="#F00"/>
+		<Panel ux:Name="p5" Height="100" Color="#F00"/>
+		<Panel ux:Name="p6" Height="200" Color="#F00"/>
+		<Panel ux:Name="p7" Height="60" Color="#F00"/>
+	</StackPanel>
+	<ScrollViewSnap ux:Name="snap" SnapAlignment="Start" SnapType="Proximity" ProximityDistance="10"/>
+</ScrollView>

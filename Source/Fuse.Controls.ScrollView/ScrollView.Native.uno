@@ -5,6 +5,11 @@ using Fuse.Controls.Native;
 
 namespace Fuse.Controls
 {
+	interface IScrollSnapProvider
+	{
+		bool TryGetSnapTarget(float2 velocity, float2 proposed, out float2 target);
+	}
+
 	public partial class ScrollViewBase
 	{
 		IScrollView NativeScrollView
@@ -20,6 +25,29 @@ namespace Fuse.Controls
 		void IScrollViewHost.OnScrollPositionChanged(float2 newScrollPosition)
 		{
 			SetScrollPosition(newScrollPosition, null);
+		}
+
+		internal IScrollSnapProvider SnapProvider;
+
+		internal bool IsNativeUserActive
+		{
+			get
+			{
+				var nsv = NativeScrollView;
+				return nsv != null && nsv.IsUserActive;
+			}
+		}
+
+		internal bool TryGetSnapTarget(float2 velocity, float2 proposed, out float2 target)
+		{
+			target = proposed;
+			var provider = SnapProvider;
+			return provider != null && provider.TryGetSnapTarget(velocity, proposed, out target);
+		}
+
+		bool IScrollViewHost.TryGetSnapTarget(float2 velocity, float2 proposed, out float2 target)
+		{
+			return TryGetSnapTarget(velocity, proposed, out target);
 		}
 
 		void IScrollViewHost.OnInteractionChanged(bool isInteracting)

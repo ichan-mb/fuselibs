@@ -9,6 +9,7 @@
 - Use `UXParameter` for Cycle's Target constructor parameter (#1531)
 
 ### Fuse.Controls.Native
+- Add `IScrollViewHost.TryGetSnapTarget` and `IScrollView.IsUserActive`, so a native ScrollView on iOS and Android decelerates straight to a snap point
 - Fix VideoView crash on Android (#1538)
 - Stop retaining native views after use on iOS and Android (#1534)
 - Shrink the bundled Material Symbols font on Android (#1524)
@@ -21,6 +22,11 @@
 
 ### Fuse.Controls.Panels
 - Desktop: Pin pixel buffer with `GCHandle` in `Panel.Capture` `SavePng` to prevent GC relocation hazards and ensure `Bitmap` disposal
+
+### Fuse.Controls.ScrollView
+- ScrollViewSnap now follows CSS scroll snap: snap points come from the layout (any size, any element), with `ScrollViewSnap.Align`, `ScrollViewSnap.Stop` and `ScrollViewSnap.Margin` per element and `SnapType` (`Mandatory` or `Proximity`), `ProximityDistance` and `SnapPadding` on the behavior. It no longer needs `LayoutMode="PreserveVisual"`, a `StackPanel` or equal-size children, and no longer pads the content
+- ScrollViewSnap picks the snap point when the finger is lifted, so a fling decelerates straight to it instead of stopping and moving again
+- WhileScrollSnapping is active for the snap target nearest to the viewport and works with elements of different sizes
 
 ### Fuse.Desktop
 - Propagate mouse button and modifier flags from `DesktopRootViewport` into `Fuse.Input.Pointer` events

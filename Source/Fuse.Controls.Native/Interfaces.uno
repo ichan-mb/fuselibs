@@ -148,6 +148,7 @@ namespace Fuse.Controls.Native
 		bool UserScroll { set; }
 		bool SnapMinTransform { set; }
 		bool SnapMaxTransform { set; }
+		bool IsUserActive { get; }
 	}
 
 	public interface IScrollViewHost
@@ -156,6 +157,7 @@ namespace Fuse.Controls.Native
 		float2 ContentSize { get; }
 		void OnScrollPositionChanged(float2 newScrollPosition);
 		void OnInteractionChanged(bool isInteracting);
+		bool TryGetSnapTarget(float2 velocity, float2 proposed, out float2 target);
 	}
 
 	public interface INativeViewRenderer : IDisposable

@@ -180,6 +180,16 @@ static id currentFirstResponder;
 	[self didInteractinglCallback](NO);
 }
 
+- (void)scrollViewWillEndDragging:(UIScrollView *)scrollView withVelocity:(CGPoint)velocity targetContentOffset:(inout CGPoint *)targetContentOffset
+{
+	if ([self willEndDraggingCallback] == nil)
+		return;
+	[self setHasSnapTarget:NO];
+	[self willEndDraggingCallback](velocity.x, velocity.y, targetContentOffset->x, targetContentOffset->y);
+	if ([self hasSnapTarget])
+		*targetContentOffset = [self snapTarget];
+}
+
 @end
 
 @implementation UIControlEventHandler

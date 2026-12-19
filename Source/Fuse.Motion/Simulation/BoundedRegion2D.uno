@@ -18,6 +18,7 @@ namespace Fuse.Motion.Simulation
 
 		void MoveTo( float2 position );
 		float2 Destination { get; }
+		float2 EstimateRestPosition();
 
 		void Reset(float2 position);
 
@@ -181,6 +182,18 @@ namespace Fuse.Motion.Simulation
 		public float2 Destination
 		{
 			get { return _destination.Destination; }
+		}
+
+		public float2 EstimateRestPosition()
+		{
+			if (_moveMode != MoveMode.Friction)
+				return Position;
+
+			_friction.Velocity = _velocity;
+			_friction.Position = Position;
+			for (int i = 0; i < 1200 && !_friction.IsStatic; ++i)
+				_friction.Update(1.0 / 60.0);
+			return Math.Clamp(_friction.Position, MinPosition, MaxPosition);
 		}
 
 		public bool IsStatic
