@@ -1,0 +1,13 @@
+<ScrollView ux:Class="UX.SnapHorizontal" Width="200" Height="100" AllowedScrollDirections="Horizontal">
+	<StackPanel Orientation="Horizontal">
+		<Panel ux:Name="p0" Width="100" Color="#F00"/>
+		<Panel ux:Name="p1" Width="60" Color="#F00"/>
+		<Panel ux:Name="p2" Width="140" Color="#F00"/>
+		<Panel ux:Name="p3" Width="80" Color="#F00"/>
+		<Panel ux:Name="p4" Width="120" Color="#F00"/>
+		<Panel ux:Name="p5" Width="100" Color="#F00"/>
+		<Panel ux:Name="p6" Width="200" Color="#F00"/>
+		<Panel ux:Name="p7" Width="60" Color="#F00"/>
+	</StackPanel>
+	<ScrollViewSnap ux:Name="snap" SnapAlignment="Start"/>
+</ScrollView>

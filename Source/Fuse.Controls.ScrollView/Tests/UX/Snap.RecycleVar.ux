@@ -1,0 +1,14 @@
+<ScrollView ux:Class="UX.SnapRecycleVar" Width="100" Height="200">
+	<JavaScript>
+		var items = []
+		for (var i = 0; i < 300; ++i)
+			items.push({ n: i, h: 40 + (i % 5) * 20 })
+		exports.items = items
+	</JavaScript>
+	<StackPanel ux:Name="list">
+		<Each Items="{items}" Recycle="true" Overscan="2">
+			<Panel Height="{h}" Color="#F00"/>
+		</Each>
+	</StackPanel>
+	<ScrollViewSnap ux:Name="snap" SnapAlignment="Center"/>
+</ScrollView>

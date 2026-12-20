@@ -72,6 +72,10 @@
 
 @property (copy) void (^didScrollCallback)(id);
 @property (copy) void (^didInteractinglCallback)(BOOL);
+@property (copy) void (^willEndDraggingCallback)(float, float, float, float);
+@property CGPoint snapTarget;
+@property BOOL hasSnapTarget;
+- (void)scrollViewWillEndDragging:(UIScrollView *)scrollView withVelocity:(CGPoint)velocity targetContentOffset:(inout CGPoint *)targetContentOffset;
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView;
 - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView;
 - (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate;

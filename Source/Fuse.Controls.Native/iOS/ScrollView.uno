@@ -41,6 +41,18 @@ namespace Fuse.Controls.Native.iOS
 			set { _snapMaxTransform = value; }
 		}
 
+		public bool IsUserActive
+		{
+			get { return GetIsActive(Handle); }
+		}
+
+		[Foreign(Language.ObjC)]
+		static bool GetIsActive(ObjC.Object handle)
+		@{
+			::UIScrollView* scrollView = (::UIScrollView*)handle;
+			return scrollView.tracking || scrollView.dragging || scrollView.decelerating;
+		@}
+
 		[Foreign(Language.ObjC)]
 		static void SetUserScroll(ObjC.Object handle, bool isScroll)
 		@{
@@ -62,7 +74,7 @@ namespace Fuse.Controls.Native.iOS
 		public ScrollView([UXParameter("Host")]IScrollViewHost host) : base(Create())
 		{
 			_host = host;
-			_delegateHandle = AddCallback(Handle, OnScrollViewDidScroll, OnInteractionChanged);
+			_delegateHandle = AddCallback(Handle, OnScrollViewDidScroll, OnInteractionChanged, OnWillEndDragging);
 		}
 
 		public override void Dispose()
@@ -96,11 +108,12 @@ namespace Fuse.Controls.Native.iOS
 		@}
 
 		[Foreign(Language.ObjC)]
-		static ObjC.Object AddCallback(ObjC.Object handle, Action<ObjC.Object> callback, Action<bool> interactingCallback)
+		static ObjC.Object AddCallback(ObjC.Object handle, Action<ObjC.Object> callback, Action<bool> interactingCallback, Action<float, float, float, float> willEndCallback)
 		@{
 			ScrollViewDelegate* del = [[ScrollViewDelegate alloc] init];
 			[del setDidScrollCallback: callback];
 			[del setDidInteractinglCallback: interactingCallback];
+			[del setWillEndDraggingCallback: willEndCallback];
 			::UIScrollView* scrollView =  (::UIScrollView*)handle;
 			[scrollView setDelegate:del];
 			return del;
@@ -122,6 +135,21 @@ namespace Fuse.Controls.Native.iOS
 		{
 			_host.OnInteractionChanged(isInteracting);
 		}
+
+		void OnWillEndDragging(float velocityX, float velocityY, float targetX, float targetY)
+		{
+			float2 target;
+			if (_host.TryGetSnapTarget(float2(velocityX, velocityY) * 1000.0f, float2(targetX, targetY), out target))
+				SetSnapTarget(_delegateHandle, target.X, target.Y);
+		}
+
+		[Foreign(Language.ObjC)]
+		static void SetSnapTarget(ObjC.Object delegateHandle, float x, float y)
+		@{
+			ScrollViewDelegate* del = (ScrollViewDelegate*)delegateHandle;
+			[del setSnapTarget:CGPointMake((CGFloat)x, (CGFloat)y)];
+			[del setHasSnapTarget:YES];
+		@}
 
 		internal protected override void OnSizeChanged()
 		{

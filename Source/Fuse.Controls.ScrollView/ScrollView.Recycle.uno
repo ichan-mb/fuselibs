@@ -5,6 +5,12 @@ using Fuse.Reactive;
 
 namespace Fuse.Controls
 {
+	internal class RecycleSpacer: Panel
+	{
+		public bool Horizontal;
+		public float RowLength;
+	}
+
 	public partial class ScrollViewBase: IRecycleHost
 	{
 		event Action _recycleViewChanged;
@@ -41,14 +47,16 @@ namespace Fuse.Controls
 
 		Node IRecycleHost.CreateRecycleSpacer()
 		{
-			return new Panel();
+			return new RecycleSpacer();
 		}
 
-		void IRecycleHost.SetRecycleSpacerLength(Node spacer, float length)
+		void IRecycleHost.SetRecycleSpacerLength(Node spacer, float length, float rowLength)
 		{
-			var p = spacer as Panel;
+			var p = spacer as RecycleSpacer;
 			if (p == null)
 				return;
+			p.Horizontal = RecycleHorizontal;
+			p.RowLength = rowLength;
 			if (RecycleHorizontal)
 				p.Width = length;
 			else

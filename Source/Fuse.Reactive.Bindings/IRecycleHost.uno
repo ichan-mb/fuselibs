@@ -7,7 +7,7 @@ namespace Fuse.Reactive
 	{
 		event Action RecycleViewChanged;
 		Node CreateRecycleSpacer();
-		void SetRecycleSpacerLength(Node spacer, float length);
+		void SetRecycleSpacerLength(Node spacer, float length, float rowLength);
 		bool GetRecycleView(Node spacer, out float viewStart, out float viewLength, out float spacerStart);
 		float GetRecycleStart(Node node);
 		float GetRecycleSpan(Node first, Node last);

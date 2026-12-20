@@ -106,6 +106,7 @@ public class VerticalScrollView extends android.widget.ScrollView {
 
 		switch (ev.getActionMasked()) {
 			case MotionEvent.ACTION_DOWN:
+				cancelSnapAnimator();
 				this.mStart = ev.getY();
 
 				break;
@@ -149,6 +150,59 @@ public class VerticalScrollView extends android.widget.ScrollView {
 		}
 
 		return isVerticalScroll(ev) && super.onTouchEvent(ev);
+	}
+
+
+	private ValueAnimator mSnapAnimator;
+
+	@Override
+	protected void onDetachedFromWindow() {
+		cancelSnapAnimator();
+		super.onDetachedFromWindow();
+	}
+
+	private void cancelSnapAnimator() {
+		if (mSnapAnimator != null && mSnapAnimator.isRunning())
+			mSnapAnimator.cancel();
+		mSnapAnimator = null;
+	}
+
+	@Override
+	public void fling(int velocityY) {
+		if (!(getParent() instanceof FuseScrollView)) {
+			super.fling(velocityY);
+			return;
+		}
+		FuseScrollView owner = (FuseScrollView)getParent();
+		if (!owner.hasFlingTargetHandler()) {
+			super.fling(velocityY);
+			return;
+		}
+		int from = getScrollY();
+		View child = getChildAt(0);
+		int range = child == null ? 0 : Math.max(0, child.getHeight() - getHeight());
+		int distance = (int)(Math.signum(velocityY) * FuseScrollView.flingDistance(getContext(), velocityY));
+		int proposed = Math.max(0, Math.min(range, from + distance));
+		boolean snap = owner.flingTarget(0, velocityY, getScrollX(), proposed);
+		if (!snap) {
+			super.fling(velocityY);
+			return;
+		}
+		int target = Math.max(0, Math.min(range, owner.snapY()));
+		cancelSnapAnimator();
+		if (target == from)
+			return;
+		final long duration = FuseScrollView.flingDuration(target - from, velocityY);
+		mSnapAnimator = ValueAnimator.ofInt(from, target);
+		mSnapAnimator.setDuration(duration);
+		mSnapAnimator.setInterpolator(new android.view.animation.DecelerateInterpolator(1.0f));
+		mSnapAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+			@Override
+			public void onAnimationUpdate(@NonNull ValueAnimator animation) {
+				scrollTo(getScrollX(), (int)animation.getAnimatedValue());
+			}
+		});
+		mSnapAnimator.start();
 	}
 
 	private float calculateDamping() {

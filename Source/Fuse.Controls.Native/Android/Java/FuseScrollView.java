@@ -36,6 +36,55 @@ public class FuseScrollView extends FrameLayout implements ScrollEventHandler {
 		_scrollEventHandler = scrollEventHandler;
 	}
 
+	FlingTargetHandler _flingTargetHandler;
+
+	public void setFlingTargetHandler(FlingTargetHandler handler) {
+		_flingTargetHandler = handler;
+	}
+
+	boolean hasFlingTargetHandler() {
+		return _flingTargetHandler != null;
+	}
+
+	boolean flingTarget(int velocityX, int velocityY, int proposedX, int proposedY) {
+		return _flingTargetHandler != null && _flingTargetHandler.onFling(velocityX, velocityY, proposedX, proposedY);
+	}
+
+	int _snapX;
+	int _snapY;
+
+	public void setSnapTarget(int x, int y) {
+		_snapX = x;
+		_snapY = y;
+	}
+
+	boolean _snapMarked;
+
+	public void markSnapTarget(boolean marked) {
+		_snapMarked = marked;
+	}
+
+	public boolean snapTargetMarked() {
+		return _snapMarked;
+	}
+
+	int snapX() { return _snapX; }
+	int snapY() { return _snapY; }
+
+	static double flingDistance(android.content.Context context, int velocity) {
+		float density = context.getResources().getDisplayMetrics().density;
+		float friction = android.view.ViewConfiguration.getScrollFriction();
+		float physicalCoeff = android.hardware.SensorManager.GRAVITY_EARTH * 39.37f * density * 160.0f * 0.84f;
+		double decelerationRate = Math.log(0.78) / Math.log(0.9);
+		double l = Math.log(0.35f * Math.abs(velocity) / (friction * physicalCoeff));
+		return friction * physicalCoeff * Math.exp(decelerationRate / (decelerationRate - 1.0) * l);
+	}
+
+	static long flingDuration(int distance, int velocity) {
+		double seconds = 2.0 * Math.abs(distance) / Math.max(1.0, Math.abs(velocity));
+		return Math.max(120L, Math.min(900L, (long)(seconds * 1000.0)));
+	}
+
 	ScrollInteractionEventHandler _scrollInteractionHandler;
 
 	public void setScrollInteractionEventHandler(ScrollInteractionEventHandler scrollInteractionHandler) {

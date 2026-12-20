@@ -290,6 +290,13 @@ namespace Fuse.Gestures
 				MoveUser( MoveUserFlags.Started | MoveUserFlags.Release, args.Timestamp );
 
 				_region.EndUser( -_scrollable.ConstrainExtents(_velocity.CurrentVelocity) );
+
+				float2 snap;
+				if (_scrollable.TryGetSnapTarget(_region.Velocity, _region.EstimateRestPosition(), out snap))
+				{
+					UpdateScrollMax();
+					_region.MoveTo(snap);
+				}
 			}
 
 			return GestureRequest.Cancel;

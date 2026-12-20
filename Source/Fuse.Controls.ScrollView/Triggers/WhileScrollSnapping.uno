@@ -7,12 +7,16 @@ using Fuse.Controls;
 namespace Fuse.Triggers
 {
 	/**
-		Active while an element is positioned within the snapping area.
+		Active while the element is the snap target the viewport is closest to, like `:snapped` in CSS.
+
+		It needs a @ScrollViewSnap on the `ScrollView`. The element has to be a snap target, which direct children of
+		the content are by default.
+
 		```xml
-			<ScrollView LayoutMode="PreserveVisual">
+			<ScrollView>
 				<StackPanel>
-					<Each Count="100" Reuse="Frame" >
-						<Panel ux:Name="panel" Color="#AAA">
+					<Each Count="100">
+						<Panel ux:Name="panel" Height="140" Color="#AAA">
 							<Text ux:Name="text" Value="Data-{= index() }"/>
 
 							<WhileScrollSnapping>
@@ -26,6 +30,9 @@ namespace Fuse.Triggers
 				<ScrollViewSnap SnapAlignment="Center" />
 			</ScrollView>
 		```
+
+		The trigger follows the viewport while it moves. @Within limits how far from the snap point, as a fraction of the
+		element size, the viewport may be.
 
 		@experimental
 	*/
@@ -70,41 +77,14 @@ namespace Fuse.Triggers
 		}
 
 
-		float ToScalarPosition( float2 value )
-		{
-			if (_scrollable.AllowedScrollDirections == ScrollDirections.Horizontal)
-				return value.X;
-			else if (_scrollable.AllowedScrollDirections == ScrollDirections.Vertical)
-				return value.Y;
-			return (value.X + value.Y) /2;
-		}
-
 		bool IsOn
 		{
 			get
 			{
-				if (_scrollable != null && _scrollViewSnap != null)
-				{
-					var snapAlign = _scrollViewSnap.SnapAlignment;
-					var element = Parent as Element;
-					var scrollPos = ToScalarPosition(_scrollable.ScrollPosition);
-					switch (snapAlign)
-					{
-						case SnapAlign.Start:
-							var from = ToScalarPosition(element.ActualPosition - _scrollViewSnap.GetChildSize * Within);
-							var to = ToScalarPosition(element.ActualPosition + _scrollViewSnap.GetChildSize);
-							return from <= scrollPos && to >= scrollPos;
-						case SnapAlign.End:
-							var from = ToScalarPosition(element.ActualPosition - _scrollViewSnap.CalculateOffset() - _scrollViewSnap.GetChildSize);
-							var to = ToScalarPosition(element.ActualPosition - _scrollViewSnap.CalculateOffset() + _scrollViewSnap.GetChildSize * Within);
-							return from <= scrollPos && to >= scrollPos;
-						case SnapAlign.Center:
-							var from = ToScalarPosition(element.ActualPosition - _scrollViewSnap.CalculateOffset() - _scrollViewSnap.GetChildSize * Within);
-							var to = ToScalarPosition(element.ActualPosition - _scrollViewSnap.CalculateOffset() + _scrollViewSnap.GetChildSize * Within);
-							return from <= scrollPos && to >= scrollPos;
-					}
-				}
-				return false;
+				var element = Parent as Element;
+				if (_scrollViewSnap == null || element == null)
+					return false;
+				return _scrollViewSnap.IsNearestTarget(element, Within);
 			}
 		}
 

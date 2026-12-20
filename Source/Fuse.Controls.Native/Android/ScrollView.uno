@@ -19,6 +19,7 @@ namespace Fuse.Controls.Native.Android
 		{
 			_host = host;
 			InstallCallback(NativeHandle, OnScrollChanged, OnInteractionChanged);
+			InstallFlingCallback(NativeHandle, OnFling);
 		}
 
 		public override void Dispose()
@@ -33,6 +34,7 @@ namespace Fuse.Controls.Native.Android
 		@{
 			((com.fuse.android.views.FuseScrollView)handle).setScrollEventHandler(null);
 			((com.fuse.android.views.FuseScrollView)handle).setScrollInteractionEventHandler(null);
+			((com.fuse.android.views.FuseScrollView)handle).setFlingTargetHandler(null);
 		@}
 
 		[Foreign(Language.Java)]
@@ -60,6 +62,40 @@ namespace Fuse.Controls.Native.Android
 		@}
 
 		[Foreign(Language.Java)]
+		void InstallFlingCallback(Java.Object handle, Action<int, int, int, int> callback)
+		@{
+			final com.fuse.android.views.FuseScrollView view = (com.fuse.android.views.FuseScrollView)handle;
+			view.setFlingTargetHandler(
+				new com.fuse.android.views.FlingTargetHandler() {
+					public boolean onFling(int velocityX, int velocityY, int proposedX, int proposedY) {
+						view.setSnapTarget(-1, -1);
+						view.markSnapTarget(false);
+						callback.run(velocityX, velocityY, proposedX, proposedY);
+						return view.snapTargetMarked();
+					}
+				});
+		@}
+
+		[Foreign(Language.Java)]
+		static void SetSnapTarget(Java.Object handle, int x, int y)
+		@{
+			com.fuse.android.views.FuseScrollView view = (com.fuse.android.views.FuseScrollView)handle;
+			view.setSnapTarget(x, y);
+			view.markSnapTarget(true);
+		@}
+
+		void OnFling(int velocityX, int velocityY, int proposedX, int proposedY)
+		{
+			var p = _host.PixelsPerPoint;
+			float2 target;
+			if (_host.TryGetSnapTarget(float2(velocityX / p, velocityY / p), float2(proposedX / p, proposedY / p), out target))
+			{
+				var t = (int2)(target * p);
+				SetSnapTarget(Handle, t.X, t.Y);
+			}
+		}
+
+		[Foreign(Language.Java)]
 		void SetIsHorizontal(Java.Object handle, bool isHorizontal)
 		@{
 			((com.fuse.android.views.FuseScrollView)handle).setIsHorizontal(isHorizontal);
@@ -84,6 +120,11 @@ namespace Fuse.Controls.Native.Android
 		@{
 			((com.fuse.android.views.FuseScrollView)handle).setDisableBounceEnd(value);
 		@}
+
+		public bool IsUserActive
+		{
+			get { return false; }
+		}
 
 		public bool SnapMinTransform
 		{

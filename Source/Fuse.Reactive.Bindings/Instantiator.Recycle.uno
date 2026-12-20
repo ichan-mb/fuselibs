@@ -262,8 +262,8 @@ namespace Fuse.Reactive
 			{
 				_recycleLastFirst = 0;
 				_recycleTop = 0;
-				_recycleHost.SetRecycleSpacerLength(_topSpacer, 0);
-				_recycleHost.SetRecycleSpacerLength(_bottomSpacer, 0);
+				_recycleHost.SetRecycleSpacerLength(_topSpacer, 0, 0);
+				_recycleHost.SetRecycleSpacerLength(_bottomSpacer, 0, 0);
 				return;
 			}
 
@@ -313,8 +313,8 @@ namespace Fuse.Reactive
 			_recycleLastFirst = first;
 			_recycleTop = top;
 
-			_recycleHost.SetRecycleSpacerLength(_topSpacer, top);
-			_recycleHost.SetRecycleSpacerLength(_bottomSpacer, Math.Max(0, total - first - want) * average);
+			_recycleHost.SetRecycleSpacerLength(_topSpacer, top, first > 0 ? top / first : average);
+			_recycleHost.SetRecycleSpacerLength(_bottomSpacer, Math.Max(0, total - first - want) * average, average);
 		}
 
 		void RetryRecycle()
