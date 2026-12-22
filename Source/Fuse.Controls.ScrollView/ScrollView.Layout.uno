@@ -45,7 +45,7 @@ namespace Fuse.Controls
 			}
 			else
 			{
-				_placeAnchor = (!_hasPrevArrange || LayoutMode == ScrollViewLayoutMode.PreserveScrollPosition) ?
+				_placeAnchor = (!_hasPrevArrange || LayoutMode == ScrollViewLayoutMode.PreserveScrollPosition || HasRecycleClient) ?
 					null : FindAnchorElement();
 				if (_placeAnchor != null)
 				{

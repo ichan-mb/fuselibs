@@ -1,0 +1,21 @@
+<ScrollView ux:Class="UX.EachRecyclePagerVisual" Width="100" Height="200" LayoutMode="PreserveVisual">
+	<JavaScript>
+		var Observable = require("FuseJS/Observable")
+		var next = 0
+		exports.items = Observable()
+		exports.ends = Observable(0)
+		function add(n) {
+			for (var i = 0; i < n; ++i)
+				exports.items.add({ n: next++ })
+		}
+		add(300)
+		exports.grow = function() { exports.ends.value++; add(100) }
+	</JavaScript>
+	<StackPanel ux:Name="list">
+		<FuseTest.DudElement Value="{ends}" ux:Name="ends"/>
+		<Each Items="{items}" Recycle="true" Overscan="2" ux:Name="theEach">
+			<Text Value="{n}" Height="50"/>
+		</Each>
+	</StackPanel>
+	<ScrollViewPager Each="theEach" ReachedEnd="{grow}" ux:Name="svp"/>
+</ScrollView>

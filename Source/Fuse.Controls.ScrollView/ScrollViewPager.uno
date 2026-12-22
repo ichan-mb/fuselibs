@@ -30,6 +30,8 @@ namespace Fuse.Controls
 		```
 		It's required to use `LayoutMode="PreserveVisual"`, otherwise the scrolling will not function correctly. `Reuse="Frame"` is optional but recommended: it improves performance by reusing objects.
 
+		If the `Each` has `Recycle="true"`, the `Each` already keeps only the rows near the visible area, so `ScrollViewPager` leaves its `Offset` and `Limit` alone and only raises `ReachedStart` and `ReachedEnd`. `LayoutMode="PreserveVisual"` is not needed then. For new code, a `Scrolled` trigger with `To="End"` does the same, see the documentation of @Each.
+
 		`ReachedEnd` is called when the true end of the list is reached and more data is required. It's actually called somewhat before the end is reached, thus allowing the loading process to start before the user reaches the end. There is also a `RechedStart` to allow loading when scrolling the opposite direction.  Neither of these callbacks are mandatory; `ScrollViewPager` is also helpful for displaying large static lists.
 
 		@experimental
@@ -110,7 +112,7 @@ namespace Fuse.Controls
 				return;
 			}
 
-			if (!Each.HasLimit)
+			if (!Each.HasLimit && !Each.Recycle)
 				Each.Limit = 1;
 
 			_scrollable = Parent.FindByType<ScrollViewBase>();
@@ -121,7 +123,7 @@ namespace Fuse.Controls
 			}
 
 			//this mode won't work correctly, emit a warning with a suitable one
-			if (_scrollable.LayoutMode == ScrollViewLayoutMode.PreserveScrollPosition)
+			if (_scrollable.LayoutMode == ScrollViewLayoutMode.PreserveScrollPosition && !Each.Recycle)
 			{
 				Fuse.Diagnostics.UserError( "The ScrollView should have `LayoutMode=\"PreserveVisual\"` for paging to work correctly", this );
 				return;
@@ -232,7 +234,12 @@ namespace Fuse.Controls
 			var nearTrueEnd = false;
 			var nearTrueStart = false;
 
-			if (nearEnd && nearStart)
+			if (Each.Recycle)
+			{
+				nearTrueEnd = nearEnd;
+				nearTrueStart = nearStart;
+			}
+			else if (nearEnd && nearStart)
 			{
 				//nothing, otherwise we'd flip back and forth
 				nearTrueEnd = true;
@@ -282,6 +289,12 @@ namespace Fuse.Controls
 			_lastActivitySizing = UpdateManager.FrameIndex;
 
 			_pendingSizing = false;
+			if (Each.Recycle)
+			{
+				CheckPosition();
+				return;
+			}
+
 			var pages = _scrollable.ContentMarginSize / _scrollable.ActualSize;
 
 			var scalarPages = _scrollable.ToScalarPosition(pages);

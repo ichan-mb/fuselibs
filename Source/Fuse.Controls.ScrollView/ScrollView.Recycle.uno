@@ -25,6 +25,8 @@ namespace Fuse.Controls
 			}
 		}
 
+		bool HasRecycleClient { get { return _recycleViewChanged != null; } }
+
 		void OnRecyclePlaced(object s, object args)
 		{
 			RaiseRecycleViewChanged();

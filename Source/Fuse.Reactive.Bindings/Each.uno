@@ -119,6 +119,24 @@ namespace Fuse.Reactive
 		* It works with `MatchKey` and several templates. A row is only reused for an item that uses the same template.
 		* A list can contain recycling lists, for example a horizontal carousel in each row of a vertical list.
 		* `Recycle` sets `Offset` and `Limit` itself, so do not set them on the same `Each`.
+		* The @ScrollView keeps its scroll position while rows are reused, so `LayoutMode="PreserveVisual"` has no effect on it.
+
+		To load more data when the user gets near the end of the list, add a @Scrolled trigger to the @ScrollView:
+		```xml
+			<ScrollView>
+				<StackPanel>
+					<Each Items="{items}" Recycle="true">
+						<Panel Height="72">
+							<Text Value="{title}" />
+						</Panel>
+					</Each>
+				</StackPanel>
+				<Scrolled To="End" Within="500">
+					<Callback Handler="{loadMore}" />
+				</Scrolled>
+			</ScrollView>
+		```
+		A @ScrollViewPager is not needed with `Recycle`. If one is used, it only raises `ReachedStart` and `ReachedEnd`.
 
 		A row is bound to different data over its lifetime, it is not created again. Anything that belongs to the item, such as whether
 		a row is selected or expanded, has to be kept in the data and bound in the row. State that only lives in the row, like the
