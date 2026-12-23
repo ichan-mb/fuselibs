@@ -11,21 +11,21 @@ namespace Fuse.Physics
 		public float3 Offset
 		{
 			get { return _offset; }
-			set { _offset = value; }
+			set { _offset = value; Wake(); }
 		}
 
 		float _radius = 100.0f;
 		public float Radius
 		{
 			get { return _radius; }
-			set { _radius = value; }
+			set { _radius = value; Wake(); }
 		}
 
 		float _strength = 100.0f;
 		public float Strength
 		{
 			get { return _strength; }
-			set { _strength = value; }
+			set { _strength = value; Wake(); }
 		}
 
 		float3 TargetPoint
@@ -69,8 +69,36 @@ namespace Fuse.Physics
 			return (float)Math.Sin(x * x * Math.PI);
 		}
 
+		bool _pulling;
+
+		internal override bool IsIdle { get { return !_pulling; } }
+
+		protected override void OnRooted()
+		{
+			base.OnRooted();
+			_placed = Parent as Fuse.Elements.Element;
+			if (_placed != null)
+				_placed.Placed += OnPlaced;
+		}
+
+		protected override void OnUnrooted()
+		{
+			if (_placed != null)
+				_placed.Placed -= OnPlaced;
+			_placed = null;
+			base.OnUnrooted();
+		}
+
+		Fuse.Elements.Element _placed;
+
+		void OnPlaced(object sender, PlacedArgs args)
+		{
+			Wake();
+		}
+
 		protected override void OnUpdate(double deltaTime, World world)
 		{
+			_pulling = false;
 			foreach (var b in World.Bodies)
 			{
 				if (b.Visual == Parent) continue;
@@ -87,7 +115,7 @@ namespace Fuse.Physics
 
 				var dir = DirectionTo(b);
 				var dist = Vector.Length(dir);
-				if (dist < 0.5f) return;
+				if (dist < 0.5f) continue;
 
 				dir /= dist;
 
@@ -95,6 +123,8 @@ namespace Fuse.Physics
 
 				var f = dir * (float)deltaTime;
 				b.ApplyForce(f);
+				if (Vector.Length(f) >= Body.RestVelocity)
+					_pulling = true;
 			}
 		}
 

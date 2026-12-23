@@ -62,6 +62,13 @@ namespace Fuse.Physics
 		</Button>
 		```
 
+		## Performance
+
+		The physics simulation only runs while something is moving. Once every element has come to rest,
+		and every @PointAttractor and @Spring has stopped pulling, it stops until the next drag, until
+		@Translation changes, or until the layout of a dragged element, its @Bounds, an attractor or a
+		spring end changes. A custom @ForceField keeps the simulation running.
+
 		## Notes
 
 		* Only one finger drags an element at a time. Other fingers pressed on the same element are
@@ -71,7 +78,7 @@ namespace Fuse.Physics
 
 		@mount Physics
 	*/
-	public class Draggable : Behavior, IRule, IGesture
+	public class Draggable : Behavior, IRule, IIdleRule, IGesture
 	{
 		Body _body;
 		Gesture _gesture;
@@ -113,7 +120,26 @@ namespace Fuse.Physics
 		public Element Bounds
 		{
 			get { return _bounds; }
-			set { _bounds = value; }
+			set
+			{
+				if (_bounds == value)
+					return;
+				if (_body != null && _bounds != null)
+					_bounds.Placed -= OnPlaced;
+				_bounds = value;
+				if (_body != null)
+				{
+					if (_bounds != null)
+						_bounds.Placed += OnPlaced;
+					_body.World.Wake();
+				}
+			}
+		}
+
+		void OnPlaced(object sender, PlacedArgs args)
+		{
+			if (_body != null)
+				_body.World.Wake();
 		}
 
 		/**
@@ -131,7 +157,15 @@ namespace Fuse.Physics
 			_body.World.AddRule(this);
 
 			_gesture = Input.Gestures.Add( this, Parent, GestureType.Multi);
+
+			_placedElement = Parent as Element;
+			if (_placedElement != null)
+				_placedElement.Placed += OnPlaced;
+			if (_bounds != null)
+				_bounds.Placed += OnPlaced;
 		}
+
+		Element _placedElement;
 
 		protected override void OnUnrooted()
 		{
@@ -139,6 +173,12 @@ namespace Fuse.Physics
 			_gesture.Dispose();
 			_gesture = null;
 			_unrooting = false;
+
+			if (_placedElement != null)
+				_placedElement.Placed -= OnPlaced;
+			_placedElement = null;
+			if (_bounds != null)
+				_bounds.Placed -= OnPlaced;
 
 			_body.World.RemoveRule(this);
 			_body.Unpin();
@@ -224,6 +264,8 @@ namespace Fuse.Physics
 
 				if (!_hasLock) return;
 
+				_body.World.Wake();
+
 				_point.Down = args.PointIndex;
 				_point.Current = GetPointerPosition(args);
 
@@ -255,6 +297,7 @@ namespace Fuse.Physics
 				}
 
 				_forceMotion += delta;
+				_body.World.Wake();
 			}
 
 			return GestureRequest.Capture;
@@ -268,6 +311,11 @@ namespace Fuse.Physics
 			_body.ConstrainToBounds(Bounds);
 
 			_forceMotion = float3(0);
+		}
+
+		bool IIdleRule.IsIdle
+		{
+			get { return _forceMotion.X == 0 && _forceMotion.Y == 0 && _forceMotion.Z == 0; }
 		}
 	}
 

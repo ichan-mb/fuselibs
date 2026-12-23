@@ -47,6 +47,8 @@
 - Don't fire `Dropped` when the dragged element is removed, and keep an explicitly set `Draggable` and `Handler` after unrooting
 - Add `DeactivateOnDrop` to `WhileDraggingOver` and `WhileDroppingBy` to turn them off when the drag ends
 - Take scaling and rotation into account when measuring the overlap between a dragged element and its targets
+- Stop the physics simulation while every element is at rest, also with `PointAttractor` and `Spring`, and move the element back inside `Bounds` when the layout changes
+- `PointAttractor` keeps pulling other elements while one sits at its center, and a `Spring` target no longer needs a `Draggable`
 - Setting `Draggable.Translation` moves the element in the same frame
 - `Dropped` handlers get `args.target` and `args.source`, the data of the target and dragged elements, so drops onto `Each` items can tell which item was hit
 - Document `Draggable`, `DragStarted`, `DragEnded`, `WhileDraggingOver`, `WhileDroppingBy` and `Dropped`

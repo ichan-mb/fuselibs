@@ -347,6 +347,32 @@ namespace Fuse.Physics.Test
 			}
 		}
 
+		[Test]
+		public void SleepsWhenIdle()
+		{
+			var p = new UX.Draggable.Basic();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 5);
+				var world = World.FindWorld(p.box);
+				Assert.IsFalse(world.IsSimulating);
+
+				root.PointerPress(float2(50,50));
+				root.PointerSlide(float2(50,50), float2(150,50), 300);
+				Assert.IsTrue(world.IsSimulating);
+				root.PointerRelease();
+				Settle(root, 240);
+				Assert.IsFalse(world.IsSimulating);
+
+				p.drag.Translation = float2(120,30);
+				Assert.AreEqual(120, p.box.WorldPosition.X, 0.01f);
+				Assert.AreEqual(30, p.box.WorldPosition.Y, 0.01f);
+				Settle(root, 5);
+				Assert.AreEqual(120, p.box.WorldPosition.X, 0.01f);
+				Assert.IsFalse(world.IsSimulating);
+			}
+		}
+
 		static void AssertRatio(float expected, float actual)
 		{
 			Assert.AreEqual(expected, actual, 0.001f);
@@ -408,5 +434,42 @@ namespace Fuse.Physics.Test
 			}
 		}
 
+		[Test]
+		public void AttractorSleepsAndWakes()
+		{
+			var p = new UX.Draggable.Attractor();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 600);
+				var world = World.FindWorld(p.box);
+				Assert.AreEqual(175, p.box.WorldPosition.X, 1);
+				Assert.AreEqual(175, p.box.WorldPosition.Y, 1);
+				Assert.IsFalse(world.IsSimulating);
+
+				p.well.X = 50;
+				Settle(root, 600);
+				Assert.AreEqual(75, p.box.WorldPosition.X, 1);
+				Assert.AreEqual(175, p.box.WorldPosition.Y, 1);
+				Assert.IsFalse(world.IsSimulating);
+			}
+		}
+
+		[Test]
+		public void SpringSleepsAndWakes()
+		{
+			var p = new UX.Draggable.SpringPair();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 900);
+				var world = World.FindWorld(p.a);
+				Assert.AreEqual(100, Vector.Length(p.a.WorldPosition - p.b.WorldPosition), 1);
+				Assert.IsFalse(world.IsSimulating);
+
+				p.b.X = 350;
+				Settle(root, 900);
+				Assert.AreEqual(100, Vector.Length(p.a.WorldPosition - p.b.WorldPosition), 1);
+				Assert.IsFalse(world.IsSimulating);
+			}
+		}
 	}
 }
