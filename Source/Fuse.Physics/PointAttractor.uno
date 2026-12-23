@@ -53,7 +53,7 @@ namespace Fuse.Physics
 				if (r == this) continue;
 
 				var pa = r as PointAttractor;
-				if (pa != null)
+				if (pa != null && pa._parentPlaced)
 				{
 					if (pa.CalcForce(b) > force)
 						return true;
@@ -77,9 +77,12 @@ namespace Fuse.Physics
 		{
 			base.OnRooted();
 			_placed = Parent as Fuse.Elements.Element;
+			_parentPlaced = _placed == null || _placed.ActualSize.X != 0 || _placed.ActualSize.Y != 0;
 			if (_placed != null)
 				_placed.Placed += OnPlaced;
 		}
+
+		bool _parentPlaced;
 
 		protected override void OnUnrooted()
 		{
@@ -93,15 +96,18 @@ namespace Fuse.Physics
 
 		void OnPlaced(object sender, PlacedArgs args)
 		{
+			_parentPlaced = true;
 			Wake();
 		}
 
 		protected override void OnUpdate(double deltaTime, World world)
 		{
 			_pulling = false;
+			if (!_parentPlaced)
+				return;
 			foreach (var b in World.Bodies)
 			{
-				if (b.Visual == Parent) continue;
+				if (b.Visual == Parent || !b.IsPlaced) continue;
 
 				var force = CalcForce(b);
 

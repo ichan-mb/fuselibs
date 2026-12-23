@@ -104,6 +104,7 @@ namespace Fuse.Physics
 		{
 			_pulling = false;
 			if (_body == null || _targetBody == null) return;
+			if (!_body.IsPlaced || !_targetBody.IsPlaced) return;
 
 			var vec = _body.WorldPosition - _targetBody.WorldPosition;
 

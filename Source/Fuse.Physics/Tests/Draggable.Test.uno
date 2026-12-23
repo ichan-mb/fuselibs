@@ -720,6 +720,36 @@ namespace Fuse.Physics.Test
 			}
 		}
 
+		int _fieldEntered;
+		int _fieldExited;
+		void OnFieldEntered(object s, ForceFieldEventArgs a) { _fieldEntered++; }
+		void OnFieldExited(object s, ForceFieldEventArgs a) { _fieldExited++; }
+
+		[Test]
+		public void ForceFieldIgnoresBodiesBeforeLayout()
+		{
+			var p = new UX.Draggable.FieldOnRoot();
+			_fieldEntered = 0;
+			_fieldExited = 0;
+			p.entered.Handler += OnFieldEntered;
+			p.exited.Handler += OnFieldExited;
+			var holder = new Fuse.Controls.Panel();
+			using (var root = TestRootPanel.CreateWithChild(holder, int2(400)))
+			{
+				Settle(root, 2);
+				holder.Children.Add(p);
+				Settle(root, 10);
+				Assert.AreEqual(0, _fieldEntered);
+				Assert.AreEqual(0, _fieldExited);
+				Assert.AreEqual(float2(0), p.ball.ActualPosition - float2(20));
+
+				DragAndHold(root, float2(40,40), float2(330,330));
+				root.StepFrame();
+				Assert.AreEqual(1, _fieldEntered);
+				root.PointerRelease();
+			}
+		}
+
 		[Test]
 		public void QuickSwipeScrollsWithHold()
 		{

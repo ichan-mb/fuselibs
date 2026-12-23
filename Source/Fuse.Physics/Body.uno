@@ -104,10 +104,37 @@ namespace Fuse.Physics
 
 			if (_draggable != null)
 				_draggable.AddPropertyListener(this);
+
+			_element = Visual as Element;
+			if (_element != null)
+			{
+				_isPlaced = _element.ActualSize.X != 0 || _element.ActualSize.Y != 0;
+				_element.Placed += OnPlaced;
+			}
+			else
+			{
+				_isPlaced = true;
+			}
+		}
+
+		Element _element;
+		bool _isPlaced;
+
+		internal bool IsPlaced { get { return _isPlaced; } }
+
+		void OnPlaced(object sender, PlacedArgs args)
+		{
+			if (_isPlaced)
+				return;
+			_isPlaced = true;
+			World.Wake();
 		}
 
 		internal void Dispose()
 		{
+			if (_element != null)
+				_element.Placed -= OnPlaced;
+			_element = null;
 			if (_draggable != null)
 				_draggable.RemovePropertyListener(this);
 			Visual.Children.Remove(_translation);
