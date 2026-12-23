@@ -19,6 +19,7 @@
 - Clip Android elements to their bounds when ClipToBounds is set (#1521)
 - Fix rendering and layout for Android edge-to-edge windows (#1519)
 - Stop a native ScrollView from scrolling once a Fuse gesture inside it takes over, such as a `Draggable` drag
+- Deliver touches at the right position to rotated and scaled native views on Android
 
 ### Fuse.Controls.Panels
 - Desktop: Pin pixel buffer with `GCHandle` in `Panel.Capture` `SavePng` to prevent GC relocation hazards and ensure `Bitmap` disposal
