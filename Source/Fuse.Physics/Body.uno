@@ -111,6 +111,7 @@ namespace Fuse.Physics
 			if (_motionOwner != null) return false;
 
 			_motionOwner = owner;
+			DraggableTrigger.DragBegan(Visual);
 
 			for (var fft = Visual.FirstChild<DragStarted>(); fft != null; fft = fft.NextSibling<DragStarted>())
 			{
@@ -120,18 +121,22 @@ namespace Fuse.Physics
 			return true;
 		}
 
-		internal void UnlockMotion()
+		internal void UnlockMotion(bool drop)
 		{
 			_motionOwner = null;
+			DraggableTrigger.DragEnded(Visual);
 
 			for (var fft = Visual.FirstChild<DragEnded>(); fft != null; fft = fft.NextSibling<DragEnded>())
 			{
 				fft.OnTriggered(this, _position);
 			}
 
-			for (var dropped = Visual.FirstChild<Dropped>(); dropped != null; dropped = dropped.NextSibling<Dropped>())
+			if (drop)
 			{
-				dropped.OnTriggered(this, _position);
+				for (var dropped = Visual.FirstChild<Dropped>(); dropped != null; dropped = dropped.NextSibling<Dropped>())
+				{
+					dropped.OnTriggered(this, _position);
+				}
 			}
 		}
 
@@ -191,19 +196,27 @@ namespace Fuse.Physics
 
 				p.X = Math.Min(p.X, bmax.X-s.X);
 				p.Y = Math.Min(p.Y, bmax.Y-s.Y);
-				p.Z = Math.Max(p.Z, bmax.Z);
+				p.Z = Math.Min(p.Z, bmax.Z);
 
 				var d = (p-WorldPosition);
 
 				if (Vector.Length(d) > 0.01)
 				{
-					_position += d;
+					_position += WorldToMotionDelta(WorldPosition, p);
 					_translation.Vector = _position;
 					_velocity = float3(0);
 				}
 			}
 
 			_draggable.Translation = float2(_position.X, _position.Y);
+		}
+
+		float3 WorldToMotionDelta(float3 from, float3 to)
+		{
+			var space = Visual.Parent;
+			if (space == null)
+				return to - from;
+			return float3(space.WindowToLocal(to.XY) - space.WindowToLocal(from.XY), 0);
 		}
 
 		void ApplyFriction(double deltaTime)
@@ -225,7 +238,13 @@ namespace Fuse.Physics
 		void IPropertyListener.OnPropertyChanged(PropertyObject obj, Selector prop)
 		{
 			if (obj == _draggable && prop.Equals("Translation")) {
-				_position = float3(_draggable.Translation.X, _draggable.Translation.Y, 0);
+				var t = _draggable.Translation;
+				if (t.X != _position.X || t.Y != _position.Y)
+				{
+					_position = float3(t.X, t.Y, 0);
+					_velocity = float3(0);
+					_translation.Vector = _position;
+				}
 			}
 		}
 	}

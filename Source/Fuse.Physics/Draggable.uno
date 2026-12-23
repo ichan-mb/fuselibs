@@ -13,6 +13,62 @@ namespace Fuse.Physics
 	}
 
 	/**
+		Lets the user move its parent element with a finger or the mouse.
+
+		Add `<Draggable />` to an element and the element follows the pointer while it is pressed.
+		When the pointer is released the element keeps the speed it had and slows down with friction,
+		so a quick swipe throws the element. The resting position is kept in @Translation, relative to
+		where layout placed the element.
+
+		The element follows the pointer also when it, or one of its ancestors, is scaled or rotated.
+
+		## Limiting the movement
+
+		* @Axis locks the movement to the X or Y axis.
+		* @Bounds keeps the element inside another element. The element is moved back inside when the
+		  bounds element changes size.
+		* `Physics.Friction` on the dragged element sets how quickly a throw slows down. The default
+		  is `0.05`. Use a higher value to stop sooner, `0` to keep it moving.
+
+		```xml
+		<Panel ux:Name="area" Width="300" Height="300">
+			<Rectangle Width="60" Height="60" Color="#2196F3" Alignment="TopLeft" Physics.Friction="0.1">
+				<Draggable Bounds="area" />
+			</Rectangle>
+		</Panel>
+		```
+
+		## Reacting to a drag
+
+		* @WhileDragging is active while the user is dragging the element.
+		* @DragStarted pulses when a drag begins, @DragEnded when it ends. A tap that does not move the
+		  pointer far enough to start a drag pulses neither.
+		* @WhileDraggingOver, @WhileDroppingBy and @Dropped react to the element being dragged over,
+		  or dropped onto, another element.
+
+		## Moving the element from code
+
+		Set @Translation to move the element. This also stops any throw that is still in motion, so it
+		can be used to snap the element back:
+
+		```xml
+		<Rectangle Width="60" Height="60" Color="#2196F3">
+			<Draggable ux:Name="drag" />
+		</Rectangle>
+		<Button Text="Reset" Alignment="Bottom">
+			<Clicked>
+				<Set drag.Translation="0,0" />
+			</Clicked>
+		</Button>
+		```
+
+		## Notes
+
+		* Only one finger drags an element at a time. Other fingers pressed on the same element are
+		  ignored until the first one is released.
+		* Removing the element while it is being dragged ends the drag. @DragEnded pulses, but
+		  @Dropped does not.
+
 		@mount Physics
 	*/
 	public class Draggable : Behavior, IRule, IGesture
@@ -22,7 +78,12 @@ namespace Fuse.Physics
 
 		float2 _translation;
 
-		/** To track translation information when user drag the @Visual */
+		/**
+			The offset of the element from its layout position, in the parent's coordinates.
+
+			Updated while the element is dragged or thrown. Setting it moves the element right away and
+			stops any throw still in motion.
+		*/
 		[UXOriginSetter("SetTranslation")]
 		public float2 Translation
 		{
@@ -43,6 +104,12 @@ namespace Fuse.Physics
 		[WeakReference]
 		Element _bounds;
 
+		/**
+			Keeps the dragged element inside this element.
+
+			The element can't be dragged or thrown past the edges of `Bounds`, and is moved back inside
+			if `Bounds` or the element is laid out again.
+		*/
 		public Element Bounds
 		{
 			get { return _bounds; }
@@ -58,6 +125,8 @@ namespace Fuse.Physics
 		protected override void OnRooted()
 		{
 			base.OnRooted();
+			_point = new Point();
+			_forceMotion = float3(0);
 			_body = Body.Pin(Parent);
 			_body.World.AddRule(this);
 
@@ -66,20 +135,29 @@ namespace Fuse.Physics
 
 		protected override void OnUnrooted()
 		{
+			_unrooting = true;
+			_gesture.Dispose();
+			_gesture = null;
+			_unrooting = false;
+
 			_body.World.RemoveRule(this);
 			_body.Unpin();
 			_body = null;
-			_point = null;
-
-			_gesture.Dispose();
-			_gesture = null;
+			_forceMotion = float3(0);
 			base.OnUnrooted();
 		}
 
 		float3 GetPointerPosition(Fuse.Input.PointerEventArgs args)
 		{
-			// TODO: transform into local space
 			return float3(args.WindowPoint, 0);
+		}
+
+		float3 ToMotionSpace(float3 windowPoint)
+		{
+			var space = Parent != null ? Parent.Parent : null;
+			if (space == null)
+				return windowPoint;
+			return float3(space.WindowToLocal(windowPoint.XY), 0);
 		}
 
 		bool _hasLock;
@@ -104,12 +182,19 @@ namespace Fuse.Physics
 		void IGesture.OnLostCapture(bool forced)
 		{
 			_point.Down = -1;
-			if (_hasLock)
-			{
-				_hasLock = false;
-				_body.UnlockMotion();
-				WhileDragging.End(_body.Visual);
-			}
+			EndDrag();
+		}
+
+		bool _unrooting;
+
+		void EndDrag()
+		{
+			if (!_hasLock)
+				return;
+			_hasLock = false;
+			_body.UnlockMotion(!_unrooting);
+			WhileDragging.End(_body.Visual);
+			_body.ReleasePointer();
 		}
 
 
@@ -127,14 +212,7 @@ namespace Fuse.Physics
 
 		GestureRequest IGesture.OnPointerReleased(PointerReleasedArgs args)
 		{
-			if (_hasLock)
-			{
-				_hasLock = false;
-				_body.UnlockMotion();
-				WhileDragging.End(_body.Visual);
-				_body.ReleasePointer();
-			}
-
+			EndDrag();
 			return GestureRequest.Cancel;
 		}
 
@@ -147,7 +225,7 @@ namespace Fuse.Physics
 				if (!_hasLock) return;
 
 				_point.Down = args.PointIndex;
-				_point.Current = _point.Start = _point.Previous = GetPointerPosition(args);
+				_point.Current = GetPointerPosition(args);
 
 				_body.SetPointerPosition(_point.Current);
 
@@ -163,7 +241,7 @@ namespace Fuse.Physics
 			_point.Current = GetPointerPosition(args);
 
 			if (_hasLock) {
-				var delta =  _point.Current - _point.Previous;
+				var delta = ToMotionSpace(_point.Current) - ToMotionSpace(_point.Previous);
 				_point.Previous = _point.Current;
 
 				switch(Axis)
@@ -185,16 +263,19 @@ namespace Fuse.Physics
 		void IRule.Update(double deltaTime, World world)
 		{
 			_body.Move(_forceMotion);
-			_body.ApplyForce(_forceMotion*0.3f / (float)deltaTime);
+			if (deltaTime > 0)
+				_body.ApplyForce(_forceMotion*0.3f / (float)deltaTime);
 			_body.ConstrainToBounds(Bounds);
 
 			_forceMotion = float3(0);
 		}
-
 	}
 
 	/**
 		Active while the element is being dragged.
+
+		It activates when the pointer has moved far enough to start the drag and deactivates when the
+		pointer is released, before the element has stopped moving.
 
 		@examples Docs/WhileDragging.md
 	*/

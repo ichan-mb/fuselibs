@@ -6,6 +6,12 @@ using Fuse.Scripting;
 
 namespace Fuse.Physics
 {
+	/**
+		Passed to the `Handler` of @DragStarted and @DragEnded.
+
+		In JavaScript the argument has a `position` property: the element's @Draggable.Translation
+		when the event happened.
+	*/
 	public class DraggableEventArgs : EventArgs, IScriptEvent
 	{
 		internal Body Body { get; private set; }
@@ -28,6 +34,7 @@ namespace Fuse.Physics
 
 	public abstract class DraggableEventTrigger: Fuse.Triggers.Trigger
 	{
+		/** Called each time the trigger pulses. */
 		public event DraggableEventHandler Handler;
 
 		internal void OnTriggered(Body body, float3 position)
@@ -43,19 +50,49 @@ namespace Fuse.Physics
 	}
 
 	/**
-		a Trigger that pulse when drag has been started by Draggable Element
+		Pulses when the user starts dragging the element.
+
+		Place it in the same element as the @Draggable. It pulses once the pointer has moved far
+		enough to start the drag, not when the pointer is pressed.
+
+		```xml
+		<Rectangle Width="60" Height="60" Color="#2196F3">
+			<Draggable />
+			<DragStarted Handler="{dragStarted}">
+				<Scale Factor="1.1" Duration="0.1" />
+			</DragStarted>
+		</Rectangle>
+		```
+
+		@mount Physics
 	*/
 	public class DragStarted: DraggableEventTrigger
 	{
 	}
 
 	/**
-		a Trigger that pulse when drag has been ended by Draggable Element
+		Pulses when the user stops dragging the element.
+
+		Place it in the same element as the @Draggable. It pulses when the pointer is released, when
+		the drag is cancelled, for example by another gesture taking over, and when the element is
+		removed during the drag. The element may still be moving from a throw when it pulses.
+
+		```xml
+		<Rectangle Width="60" Height="60" Color="#2196F3">
+			<Draggable />
+			<DragEnded Handler="{dragEnded}" />
+		</Rectangle>
+		```
+
+		In JavaScript, `args.position` is the element's translation when the drag ended.
+
+		@mount Physics
 	*/
 	public class DragEnded: DraggableEventTrigger
 	{
 	}
 
+	/** The best overlap found among the drop targets of a @DraggableTrigger. */
 	public class OverlapInfo
 	{
 		public Element OverlappedElement;
@@ -75,14 +112,45 @@ namespace Fuse.Physics
 
 	}
 
+	/**
+		Base class of @WhileDraggingOver, @WhileDroppingBy and @Dropped.
+
+		## How overlap is measured
+
+		Two elements overlap when their drawn shapes intersect. Scaling and rotation of the elements
+		and of their ancestors are taken into account, so an element rotated by 45 degrees overlaps
+		only where its diamond shape does, and an element scaled up while pressed overlaps with its
+		larger size.
+
+		The overlap is a ratio from 0 to 1: the intersected area divided by the area of the smaller of
+		the two elements. `1` means the smaller element is completely covered by the other one.
+		Elements that only touch at the edges don't overlap.
+	*/
 	public abstract class DraggableTrigger: Fuse.Triggers.WhileTrigger
 	{
+		/**
+			The @Draggable that is followed.
+
+			Defaults to the first `Draggable` in the parent element.
+		*/
 		public Draggable Draggable { get; set; }
 
-		/** Target Element classname that is intersected by a draggable element */
+		/**
+			The `ux:Class` name of the drop targets.
+
+			Every element of this class in the app is a target, including ones added after the trigger.
+			The targets are looked up when a drag starts. When the element overlaps several targets,
+			the one with the largest overlap is used. Use the full name, as in
+			`ToTargetUxClass="MyApp.DropZone"`.
+		*/
 		public string ToTargetUxClass { get; set; }
 
-		/** Minimum cover area to consider if two Visual is overlapped. range in 0 - 1 */
+		/**
+			The overlap, from 0 to 1, that the element must exceed to count as being over the target.
+
+			By default any overlap counts. `0.5` requires more than half of the smaller element to be
+			covered. See "How overlap is measured" above.
+		*/
 		float _areaThreshold = Float.MinValue;
 		public float AreaThreshold
 		{
@@ -142,55 +210,23 @@ namespace Fuse.Physics
 
 		protected float CheckOverlap(Element source, Element target)
 		{
-			var overlapArea = Float.MinValue;
-			var l1 = float2(source.WorldPosition.X, source.WorldPosition.Y);
-			var r1 = l1 + source.ActualSize;
-			var l2 = float2(target.WorldPosition.X, target.WorldPosition.Y);
-			var r2 = l2 + target.ActualSize;
-
-			// If one visual is on left side of other
-			if (l1.X >= r2.X || l2.X >= r1.X)
-			{
-				return overlapArea;
-			}
-
-			// If one visual is above other
-			if (r2.Y <= l1.Y || r1.Y <= l2.Y)
-			{
-				return overlapArea;
-			}
-
-			var area1 = Math.Abs(l1.X - r1.X) * Math.Abs(l1.Y - r1.Y);
-			var area2 = Math.Abs(l2.X - r2.X) * Math.Abs(l2.Y - r2.Y);
-			var areaI = (Math.Min(r1.X, r2.X) - Math.Max(l1.X, l2.X)) * (Math.Min(r1.Y, r2.Y) - Math.Max(l1.Y, l2.Y));
-
-			overlapArea = (area1 >= area2) ? areaI /area2 : areaI / area1;
-			return overlapArea;
+			return Overlap.Ratio(source, target);
 		}
 
-		IList<Element> FilteredTarget(Element source)
-		{
-			var maxX = source.WorldPosition.X;
-			var maxY = source.WorldPosition.Y;
-			IList<Element> nodes = new List<Element>();
-			foreach (var target in _targetInstances)
-			{
-				var targetElement = target as Element;
-				var targetX = targetElement.WorldPosition.X + targetElement.ActualSize.X;
-				var targetY = targetElement.WorldPosition.Y + targetElement.ActualSize.Y;
-				if (maxX < targetX && maxY < targetY)
-					nodes.Add(targetElement);
-			}
-			return nodes;
-		}
+		OverlapInfo _overlapInfo = new OverlapInfo();
 
 		protected OverlapInfo FindBestOverlaps(Element source)
 		{
-			var overlapInfo = new OverlapInfo();
-			var filteredTarget = FilteredTarget(source);
-			foreach (var target in filteredTarget)
+			var overlapInfo = _overlapInfo;
+			overlapInfo.OverlappedElement = null;
+			overlapInfo.OverlappedArea = Float.MinValue;
+			if (_targetInstances == null || source == null)
+				return overlapInfo;
+			foreach (var target in _targetInstances)
 			{
 				var targetEle = target as Element;
+				if (targetEle == null || !targetEle.IsRootingCompleted)
+					continue;
 				var currOverlapedArea = CheckOverlap(source, targetEle);
 				if (currOverlapedArea > 0)
 				{
@@ -201,7 +237,6 @@ namespace Fuse.Physics
 					}
 				}
 			}
-			filteredTarget = null;
 			return overlapInfo;
 		}
 
@@ -220,66 +255,134 @@ namespace Fuse.Physics
 
 		protected override void OnUnrooted()
 		{
+			SetActive(false);
+			IsDragging = false;
 			_targetInstances = null;
+			_overlapInfo.OverlappedElement = null;
 			base.OnUnrooted();
 		}
 
 		void GetTargetClassInstances()
 		{
-			_targetInstances = SearchNodeByTargetClass(Parent as Element, ToTargetUxClass);
+			var source = Parent as Element;
+			if (ToTargetUxClass != null && source != null && IsRootingCompleted)
+				_targetInstances = SearchNodeByTargetClass(source, ToTargetUxClass);
+		}
+
+		internal static void DragBegan(Visual v)
+		{
+			for (var t = v.FirstChild<DraggableTrigger>(); t != null; t = t.NextSibling<DraggableTrigger>())
+			{
+				t.GetTargetClassInstances();
+				t.IsDragging = true;
+				t.OnDragStateChanged();
+			}
+		}
+
+		internal static void DragEnded(Visual v)
+		{
+			for (var t = v.FirstChild<DraggableTrigger>(); t != null; t = t.NextSibling<DraggableTrigger>())
+			{
+				t.IsDragging = false;
+				t.OnDragStateChanged();
+			}
+		}
+
+		internal bool IsDragging { get; private set; }
+
+		internal virtual void OnDragStateChanged() { }
+
+		bool _foundDraggable;
+		protected void FindDraggable()
+		{
+			if (Draggable != null)
+				return;
+			var v = Parent as Element;
+			if (v != null)
+				Draggable = v.FirstChild<Draggable>();
+			_foundDraggable = Draggable != null;
+		}
+
+		protected void ForgetDraggable()
+		{
+			if (_foundDraggable)
+				Draggable = null;
+			_foundDraggable = false;
 		}
 	}
 
 	/**
-		a Trigger that activate when Draggable Element is intersected with the `Target` element
+		Active while the dragged element overlaps a target element.
 
-		#Example:
+		Place it in the element that has the @Draggable. Set either `Target` to a named element, or
+		`ToTargetUxClass` to use every element of a class as a target. The trigger also drives the
+		@WhileDroppingBy triggers on the target, so a target only reacts when the dragged element has a
+		`WhileDraggingOver` pointing at it.
+
+		By default the trigger stays active after the pointer is released, as long as the element still
+		overlaps the target. Set `DeactivateOnDrop="true"` to make it active only during the drag.
+
+		## Example
+
+		Drag the green square onto the grey one. Both squares change color while they overlap, and the
+		data is sent to `dataReceived` when the square is dropped.
 
 		```xml
 		<App>
 			<JavaScript>
 				var Observable = require("FuseJS/Observable");
-				var dataToTransfer = new Observable("Data to transfer");
-				module.exports = { dataToTransfer, dataReceived: function (args) { console.dir(args.data); } }
+				var dataToTransfer = Observable("Data to transfer");
+				module.exports = {
+					dataToTransfer: dataToTransfer,
+					dataReceived: function (args) { console.log(args.data); }
+				};
 			</JavaScript>
 			<ClientPanel>
-				<Panel ux:Name="source" X="40" Y="80" Size="80">
-					<Rectangle Layer="Background" Color="#afa" ux:Name="bg" />
-					<Draggable />
-					<Shadow Distance="0" Size="0" ux:Name="shadow" />
-					<WhilePressed>
-						<Scale Vector="1.2" Duration="0.2" />
-						<Change shadow.Size="5" Duration="0.2" />
-						<Change shadow.Distance="3" Duration="0.2" />
-						<Change shadow.Color="#666" Duration="0.1" />
-					</WhilePressed>
-					<WhileDragging>
-						<Change shadow.Size="10" Duration="0.1" />
-						<Change shadow.Distance="6" Duration="0.1" />
-						<Change shadow.Color="#333" Duration="0.1" />
-					</WhileDragging>
-					<WhileDraggingOver Target="dropPanel">
-						<Change bg.Color="#0f0" />
-						<Change bg.StrokeWidth="2" Duration="0.2" />
-						<Change bg.StrokeColor="#f00" Duration="0.2" />
-					</WhileDraggingOver>
-					<Dropped To="dropPanel" Data="{dataToTransfer}">
-						<Set source.Size="50" />
-					</Dropped>
-				</Panel>
-
-				<Panel Size="80" X="80" Y="500" Color="#ccc" ux:Name="dropPanel">
+				<Panel ux:Name="dropPanel" Size="80" X="80" Y="500" Alignment="TopLeft" Color="#ccc">
 					<WhileDroppingBy Source="source">
 						<Change dropPanel.Color="#0ff" Duration="0.2" />
 					</WhileDroppingBy>
 					<Dropped By="source" Handler="{dataReceived}">
-						<Scale Vector="1.2" Duration="0.2" />
+						<Scale Factor="1.2" Duration="0.2" />
 					</Dropped>
+				</Panel>
+
+				<Panel ux:Name="source" X="40" Y="80" Size="80" Alignment="TopLeft">
+					<Rectangle Layer="Background" Color="#afa" ux:Name="bg" />
+					<Draggable />
+					<WhilePressed>
+						<Scale Factor="1.2" Duration="0.2" />
+					</WhilePressed>
+					<WhileDraggingOver Target="dropPanel" DeactivateOnDrop="true">
+						<Change bg.Color="#0f0" />
+					</WhileDraggingOver>
+					<Dropped To="dropPanel" Data="{dataToTransfer}" TargetMissAction="Return" />
 				</Panel>
 			</ClientPanel>
 		</App>
 		```
 
+		The drop target is declared before the dragged element in this example. Elements declared first
+		are drawn on top, so a target declared first covers the dragged element while it is over it.
+		Declare the target after the dragged element if the dragged element should be drawn on top.
+
+		With a class of targets:
+
+		```xml
+		<Panel ux:Class="DropZone" Width="100" Height="100" Color="#ccc">
+			<WhileDroppingBy SourceUxClass="Card">
+				<Change this.Color="#0ff" />
+			</WhileDroppingBy>
+		</Panel>
+		<Panel ux:Class="Card" Width="60" Height="60" Color="#2196F3">
+			<Draggable />
+			<WhileDraggingOver ToTargetUxClass="DropZone" AreaThreshold="0.5">
+				<Change this.Opacity="0.6" />
+			</WhileDraggingOver>
+		</Panel>
+		```
+
+		@mount Physics
 		@experimental
 	*/
 	public class WhileDraggingOver : DraggableTrigger, IPropertyListener
@@ -287,7 +390,7 @@ namespace Fuse.Physics
 		[WeakReference]
 		Element _target;
 
-		/** Target Element that is intersected by a draggable element */
+		/** The element that the dragged element is tested against. Ignored when `ToTargetUxClass` is set. */
 		public Element Target
 		{
 			get { return _target; }
@@ -298,12 +401,7 @@ namespace Fuse.Physics
 		{
 			base.OnRooted();
 
-			if (Draggable == null)
-			{
-				var v = Parent as Element;
-				if (v != null)
-					Draggable = v.FirstChild<Draggable>();
-			}
+			FindDraggable();
 			if (Draggable != null)
 				Draggable.AddPropertyListener(this);
 			else
@@ -322,12 +420,27 @@ namespace Fuse.Physics
 		protected override void OnUnrooted()
 		{
 			if (Draggable != null)
-			{
 				Draggable.RemovePropertyListener(this);
-				Draggable = null;
-			}
+			ForgetDraggable();
+			var source = Parent as Element;
+			InActivateWhileDroppingBy(source, _lastOverlapedTarget);
+			InActivateWhileDroppingBy(source, Target);
 			_lastOverlapedTarget = null;
 			base.OnUnrooted();
+		}
+
+		/**
+			Whether the trigger deactivates when the drag ends, even if the element still overlaps the target.
+
+			Defaults to `false`: the trigger stays active as long as the element overlaps the target,
+			also after the pointer is released. Set it to `true` to make the trigger active only while
+			the user is dragging.
+		*/
+		public bool DeactivateOnDrop { get; set; }
+
+		static bool Matches(WhileDroppingBy v, Element source)
+		{
+			return v.Source == source || (v.SourceUxClass != null && source.GetType().FullName == v.SourceUxClass);
 		}
 
 		void InActivateWhileDroppingBy(Element source, Element target)
@@ -336,7 +449,7 @@ namespace Fuse.Physics
 			{
 				for (var v = target.FirstChild<WhileDroppingBy>(); v != null; v = v.NextSibling<WhileDroppingBy>())
 				{
-					if ((v.Source == source || source.GetType().FullName == v.SourceUxClass))
+					if (Matches(v, source))
 						v.SetActive(false);
 				}
 			}
@@ -348,10 +461,8 @@ namespace Fuse.Physics
 			{
 				for (var v = target.FirstChild<WhileDroppingBy>(); v != null; v = v.NextSibling<WhileDroppingBy>())
 				{
-					if ((v.Source == source || source.GetType().FullName == v.SourceUxClass) && overlapArea > v.AreaThreshold)
-						v.SetActive(true);
-					else
-						v.SetActive(false);
+					if (Matches(v, source))
+						v.SetActive(overlapArea > v.AreaThreshold && (IsDragging || !v.DeactivateOnDrop));
 				}
 			}
 		}
@@ -360,93 +471,65 @@ namespace Fuse.Physics
 		void IPropertyListener.OnPropertyChanged(PropertyObject obj, Selector prop)
 		{
 			if (obj == Draggable && prop.Equals("Translation"))
+				Evaluate();
+		}
+
+		internal override void OnDragStateChanged()
+		{
+			if (Draggable != null)
+				Evaluate();
+		}
+
+		void Evaluate()
+		{
+			var source = Parent as Element;
+			if (source == null)
+				return;
+			var allowed = IsDragging || !DeactivateOnDrop;
+			if (ToTargetUxClass != null)
 			{
-				var source = Parent as Element;
-				if (ToTargetUxClass != null)
+				var overlapedTarget = FindBestOverlaps(source);
+				var element = overlapedTarget.OverlappedElement;
+				if (element != null)
 				{
-					var overlapedTarget = FindBestOverlaps(source);
-					if (overlapedTarget.OverlappedElement != null)
-					{
-						if (overlapedTarget.OverlappedArea > AreaThreshold)
-							SetActive(true);
-						else
-							SetActive(false);
-
-						ChangeStateWhileDroppingBy(source, overlapedTarget.OverlappedElement, overlapedTarget.OverlappedArea);
-					}
-					else
-					{
-						SetActive(false);
-					}
-					if (overlapedTarget.OverlappedElement != _lastOverlapedTarget)
-					{
-						InActivateWhileDroppingBy(source, _lastOverlapedTarget);
-						_lastOverlapedTarget = overlapedTarget.OverlappedElement;
-					}
+					SetActive(allowed && overlapedTarget.OverlappedArea > AreaThreshold);
+					ChangeStateWhileDroppingBy(source, element, overlapedTarget.OverlappedArea);
 				}
-				else if (Target != null)
+				else
 				{
-					var overlapped = CheckOverlap(source, Target);
-					if (overlapped > AreaThreshold)
-						SetActive(true);
-					else
-						SetActive(false);
-
-					ChangeStateWhileDroppingBy(source, Target, overlapped);
+					SetActive(false);
 				}
+				if (element != _lastOverlapedTarget)
+				{
+					InActivateWhileDroppingBy(source, _lastOverlapedTarget);
+					_lastOverlapedTarget = element;
+				}
+			}
+			else if (Target != null)
+			{
+				var overlapped = CheckOverlap(source, Target);
+				SetActive(allowed && overlapped > AreaThreshold);
+				ChangeStateWhileDroppingBy(source, Target, overlapped);
 			}
 		}
 	}
 
 	/**
-		a Trigger that activate when the element that has `WhileDroppedBy` trigger is intersected with `Source` element (Draggable Element)
+		Active while a dragged element is over this element.
 
-		#Example:
+		Place it in the drop target. Set `Source` to the dragged element, or `SourceUxClass` to react to
+		any dragged element of that class.
 
-		```xml
-		<App>
-			<JavaScript>
-				var Observable = require("FuseJS/Observable");
-				var dataToTransfer = new Observable("Data to transfer");
-				module.exports = { dataToTransfer, dataReceived: function (args) { console.dir(args.data); } }
-			</JavaScript>
-			<ClientPanel>
-				<Panel ux:Name="source" X="40" Y="80" Size="80">
-					<Rectangle Layer="Background" Color="#afa" ux:Name="bg" />
-					<Draggable />
-					<Shadow Distance="0" Size="0" ux:Name="shadow" />
-					<WhilePressed>
-						<Scale Vector="1.2" Duration="0.2" />
-						<Change shadow.Size="5" Duration="0.2" />
-						<Change shadow.Distance="3" Duration="0.2" />
-						<Change shadow.Color="#666" Duration="0.1" />
-					</WhilePressed>
-					<WhileDragging>
-						<Change shadow.Size="10" Duration="0.1" />
-						<Change shadow.Distance="6" Duration="0.1" />
-						<Change shadow.Color="#333" Duration="0.1" />
-					</WhileDragging>
-					<WhileDraggingOver Target="dropPanel">
-						<Change bg.Color="#0f0" />
-						<Change bg.StrokeWidth="2" Duration="0.2" />
-						<Change bg.StrokeColor="#f00" Duration="0.2" />
-					</WhileDraggingOver>
-					<Dropped To="dropPanel" Data="{dataToTransfer}">
-						<Set source.Size="50" />
-					</Dropped>
-				</Panel>
+		The trigger is driven by the @WhileDraggingOver trigger of the dragged element, so the dragged
+		element must have a `WhileDraggingOver` whose `Target` or `ToTargetUxClass` matches this element.
+		The overlap must also exceed this trigger's own `AreaThreshold`.
 
-				<Panel Size="80" X="80" Y="500" Color="#ccc" ux:Name="dropPanel">
-					<WhileDroppingBy Source="source">
-						<Change dropPanel.Color="#0ff" Duration="0.2" />
-					</WhileDroppingBy>
-					<Dropped By="source" Handler="{dataReceived}">
-						<Scale Vector="1.2" Duration="0.2" />
-					</Dropped>
-				</Panel>
-			</ClientPanel>
-		</App>
-		```
+		By default the trigger stays active after the drop while the dragged element still overlaps
+		this element. Set `DeactivateOnDrop="true"` to make it active only during the drag.
+
+		See @WhileDraggingOver for a complete example.
+
+		@mount Physics
 		@experimental
 	*/
 	public class WhileDroppingBy : DraggableTrigger
@@ -454,15 +537,22 @@ namespace Fuse.Physics
 		[WeakReference]
 		Element _source;
 
-		/** Source element is an element that has draggable behavior on which intersect with the element that has `WhileDroppingBy` trigger */
+		/** The dragged element this trigger reacts to. */
 		public Element Source
 		{
 			get { return _source; }
 			set { _source = value; }
 		}
 
-		/** Source element classname that has draggable behavior on which intersect with the element that has `WhileDroppingBy` trigger  */
+		/** The `ux:Class` name of the dragged elements this trigger reacts to. Use the full name. */
 		public string SourceUxClass { get; set; }
+
+		/**
+			Whether the trigger deactivates when the drag ends, even if the source still overlaps this element.
+
+			Defaults to `false`. Set it to `true` to make the trigger active only while the user is dragging.
+		*/
+		public bool DeactivateOnDrop { get; set; }
 
 		protected override void OnRooted()
 		{
@@ -475,40 +565,141 @@ namespace Fuse.Physics
 		}
 	}
 
+	/**
+		Passed to the `Handler` of @Dropped.
+
+		In JavaScript the argument has these properties:
+
+		* `data`: the `Data` of the dragged element's `Dropped`.
+		* `target`: the data context of the element that received the drop, for example the item of
+		  an `Each` that the target was created from. Missing if the target has no data context.
+		* `source`: the data context of the dragged element. Missing if it has no data context.
+	*/
 	public class DroppableEventArgs : EventArgs, IScriptEvent
 	{
 		internal object Data { get; private set; }
+		internal object SourceData { get; private set; }
+		internal object TargetData { get; private set; }
 		public Visual Visual { get; private set; }
 
-		internal DroppableEventArgs(Visual visual, object data)
+		internal DroppableEventArgs(Visual visual, object data, object sourceData, object targetData)
 		{
 			Visual = visual;
 			Data = data;
+			SourceData = sourceData;
+			TargetData = targetData;
 		}
 
 		void IScriptEvent.Serialize(IEventSerializer s)
 		{
 			s.AddObject("data", Data);
+			if (SourceData != null)
+				s.AddObject("source", SourceData);
+			if (TargetData != null)
+				s.AddObject("target", TargetData);
 		}
 	}
 
 	public delegate void DroppableEventHandler(object sender, DroppableEventArgs args);
 
+	/** How @Dropped hands over its `Data`. */
 	public enum DataTransferMode
 	{
+		/** The dragged element keeps its `Data`. */
 		Copy,
+		/** The dragged element's `Data` is cleared after a target `Handler` received it. */
 		Move
 	}
 
+	/** What happens when an element is dropped outside every target of its @Dropped. */
 	public enum TargetMissAction
 	{
+		/** The element stays where it was dropped. */
 		Stay,
+		/** The element goes back to its layout position, and any throw is stopped. */
 		Return
 	}
 
 	/**
-		a Trigger that pulse when draggable element has been dropped to the target or target element has received draggable element
+		Pulses when a dragged element is dropped onto a target.
 
+		`Dropped` is used on both sides of a drop:
+
+		* In the dragged element, set `To` to the target element, or `ToTargetUxClass` to a class of
+		  targets. The trigger pulses when the pointer is released while the element overlaps a target.
+		  `Data` is the value handed to the target, and `TargetMissAction` decides what happens when the
+		  element is released outside every target.
+		* In the target, set `By` to the dragged element, or `ByUxClass` to a class of dragged
+		  elements. The trigger pulses when a matching element is dropped onto it, and its `Handler`
+		  receives the dragged element's `Data`.
+
+		When the element overlaps several targets of `ToTargetUxClass`, it is dropped onto the one it
+		overlaps the most. Removing the dragged element while it is being dragged doesn't drop it.
+
+		## Dropping onto items of a list
+
+		Targets created by an `Each` can't be referenced by name, so give them a `ux:Class` and use
+		`ToTargetUxClass` and `ByUxClass`. The target's `Handler` gets the data of the item that
+		received the drop in `args.target`, and the data of the dragged item in `args.source`:
+
+		```xml
+		<JavaScript>
+			var Observable = require("FuseJS/Observable");
+			var columns = Observable({ name: "Todo" }, { name: "Done" });
+			var cards = Observable({ title: "Write docs" }, { title: "Ship it" });
+			module.exports = {
+				columns: columns,
+				cards: cards,
+				moveCard: function(args) {
+					console.log(args.source.title + " moved to " + args.target.name);
+				}
+			};
+		</JavaScript>
+		<Panel ux:Class="CardView" Width="120" Height="40" Color="#2196F3">
+			<Text Value="{title}" />
+			<Draggable />
+			<Dropped ToTargetUxClass="ColumnView" TargetMissAction="Return" />
+		</Panel>
+		<Panel ux:Class="ColumnView" Width="150" Height="300" Color="#eee">
+			<Text Value="{name}" Alignment="Top" />
+			<WhileDroppingBy SourceUxClass="CardView">
+				<Change this.Color="#cef" />
+			</WhileDroppingBy>
+			<Dropped ByUxClass="CardView" Handler="{moveCard}" />
+		</Panel>
+		<StackPanel Alignment="TopLeft">
+			<Each Items="{cards}">
+				<CardView>
+					<WhileDraggingOver ToTargetUxClass="ColumnView" />
+				</CardView>
+			</Each>
+		</StackPanel>
+		<StackPanel Orientation="Horizontal" Alignment="Bottom">
+			<Each Items="{columns}">
+				<ColumnView />
+			</Each>
+		</StackPanel>
+		```
+
+		```xml
+		<JavaScript>
+			module.exports = {
+				item: { id: 42 },
+				received: function(args) { console.log("dropped " + args.data.id); }
+			};
+		</JavaScript>
+		<Panel ux:Name="card" Width="60" Height="60" Color="#2196F3" Alignment="TopLeft">
+			<Draggable />
+			<Dropped To="bin" Data="{item}" TargetMissAction="Return" />
+		</Panel>
+		<Panel ux:Name="bin" Width="100" Height="100" Color="#ccc" Alignment="BottomRight">
+			<Dropped By="card" Handler="{received}">
+				<Scale Factor="1.2" Duration="0.2" />
+			</Dropped>
+		</Panel>
+		```
+
+		@mount Physics
 		@experimental
 	*/
 	public class Dropped: DraggableTrigger
@@ -516,7 +707,7 @@ namespace Fuse.Physics
 		[WeakReference]
 		Element _to;
 
-		/** Target visual that will be dropped by this `Dropped` trigger */
+		/** The target element, when this trigger is in the dragged element. */
 		public Element To
 		{
 			get { return _to; }
@@ -526,18 +717,23 @@ namespace Fuse.Physics
 		[WeakReference]
 		Element _by;
 
-		/** a `Draggable` visual that will be dropped to an element that has a `Dropped` trigger */
+		/** The dragged element, when this trigger is in the target. */
 		public Element By
 		{
 			get { return _by; }
 			set { _by = value; }
 		}
 
-		/** a `Draggable` visual classname that will be dropped to an element that has a `Dropped` trigger */
+		/** The `ux:Class` name of the dragged elements, when this trigger is in the target. Use the full name. */
 		public string ByUxClass { get; set; }
 
-		/** Data that can be transferred to the element when drag n drop activity has been finished  */
 		object _data;
+		/**
+			The value handed over by the drop.
+
+			Set it in the dragged element's `Dropped`. On a drop, the target's `Dropped` receives the
+			value in its own `Data` and in the `data` property of its `Handler` argument.
+		*/
 		[UXOriginSetter("SetData")]
 		public object Data
 		{
@@ -555,8 +751,8 @@ namespace Fuse.Physics
 			}
 		}
 
-		/** Transfer mode of the data that has been sent.   */
 		DataTransferMode _mode = DataTransferMode.Copy;
+		/** Whether the dragged element keeps its `Data` after a drop. Defaults to `Copy`. */
 		public DataTransferMode DataTranferMode
 		{
 			get { return _mode; }
@@ -568,6 +764,7 @@ namespace Fuse.Physics
 		}
 
 		TargetMissAction _missAction = TargetMissAction.Stay;
+		/** What happens when the element is released outside every target. Defaults to `Stay`. */
 		public TargetMissAction TargetMissAction
 		{
 			get { return _missAction; }
@@ -578,7 +775,11 @@ namespace Fuse.Physics
 			}
 		}
 
-		/** Called when data has been received when drag n drop activity has been finished */
+		/**
+			Called on the target's `Dropped` when an element is dropped onto it.
+
+			See @DroppableEventArgs for the properties of the argument.
+		*/
 		public event DroppableEventHandler Handler;
 
 		void DroppedAction(Element source, Element to)
@@ -592,8 +793,11 @@ namespace Fuse.Physics
 					dropped.Data = Data;
 					if (dropped.Handler != null)
 					{
-						var args = new DroppableEventArgs(source, Data);
-						dropped.Handler(this, args);
+						object sourceData, targetData;
+						source.TryGetPrimeDataContext(out sourceData);
+						to.TryGetPrimeDataContext(out targetData);
+						var args = new DroppableEventArgs(source, Data, sourceData, targetData);
+						dropped.Handler(dropped, args);
 						if (DataTranferMode == DataTransferMode.Move)
 							Data = null;
 					}
@@ -608,20 +812,23 @@ namespace Fuse.Physics
 			{
 				var target = FindBestOverlaps(source);
 				if (target.OverlappedElement != null)
+				{
 					DroppedAction(source, target.OverlappedElement);
+					return;
+				}
 			}
 			else if (To != null && CheckOverlap(source, To) > 0)
 			{
 				DroppedAction(source, To);
+				return;
 			}
-			else
+			else if (To == null)
 			{
-				if (TargetMissAction == TargetMissAction.Return)
-				{
-					if (Draggable != null)
-						Draggable.Translation = float2(0,0);
-				}
+				return;
 			}
+
+			if (TargetMissAction == TargetMissAction.Return && Draggable != null)
+				Draggable.Translation = float2(0,0);
 		}
 
 		protected override void OnRooted()
@@ -632,20 +839,12 @@ namespace Fuse.Physics
 				Fuse.Diagnostics.UserError( "To property or By property has not been set.", this );
 				return;
 			}
-			if (Draggable == null)
-			{
-				var v = Parent as Element;
-				if (v != null)
-				{
-					Draggable = v.FirstChild<Draggable>();
-				}
-			}
+			FindDraggable();
 		}
 
 		protected override void OnUnrooted()
 		{
-			Handler = null;
-			Draggable = null;
+			ForgetDraggable();
 			base.OnUnrooted();
 		}
 	}

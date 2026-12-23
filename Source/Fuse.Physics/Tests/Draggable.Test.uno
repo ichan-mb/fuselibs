@@ -1,0 +1,412 @@
+using Uno;
+using Uno.Testing;
+using Fuse.Elements;
+
+using FuseTest;
+
+namespace Fuse.Physics.Test
+{
+	public class DraggableTest : TestBase
+	{
+		static void DragAndHold(TestRootPanel root, float2 from, float2 to)
+		{
+			root.PointerPress(from);
+			root.PointerSlide(from, to, 300);
+			for (int i = 0; i < 20; ++i)
+				root.PointerMove(to);
+		}
+
+		static void Settle(TestRootPanel root, int frames = 60)
+		{
+			for (int i = 0; i < frames; ++i)
+				root.StepFrame();
+		}
+
+		[Test]
+		public void DragMovesElement()
+		{
+			var p = new UX.Draggable.Basic();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(50,50), float2(150,50));
+				Assert.AreEqual(1.0, p.whileDragging.Progress);
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(0.0, p.whileDragging.Progress);
+				Assert.AreEqual(1, p.ended.PerformedCount);
+				Assert.AreEqual(100, p.box.WorldPosition.X, 3);
+				Assert.AreEqual(0, p.box.WorldPosition.Y, 3);
+			}
+		}
+
+		[Test]
+		public void FollowsPointerInScaledParent()
+		{
+			var p = new UX.Draggable.Scaled();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(50,50), float2(150,50));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(100, p.box.WorldPosition.X, 3);
+			}
+		}
+
+		[Test]
+		public void UnrootWhilePressed()
+		{
+			var p = new UX.Draggable.Basic();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				root.PointerPress(float2(50,50));
+				p.holder.Children.Remove(p.box);
+				Settle(root, 5);
+				root.PointerRelease();
+			}
+		}
+
+		[Test]
+		public void UnrootWhileDragging()
+		{
+			var p = new UX.Draggable.Basic();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(50,50), float2(150,50));
+				p.holder.Children.Remove(p.box);
+				Settle(root, 5);
+				root.PointerRelease();
+				Assert.AreEqual(0.0, p.whileDragging.Progress);
+			}
+		}
+
+		[Test]
+		public void DragAfterReroot()
+		{
+			var p = new UX.Draggable.Basic();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				p.holder.Children.Remove(p.box);
+				Settle(root, 2);
+				p.holder.Children.Add(p.box);
+				Settle(root, 2);
+				DragAndHold(root, float2(50,50), float2(150,50));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(100, p.box.WorldPosition.X, 3);
+			}
+		}
+
+		[Test]
+		public void ReturnOnMissAfterFling()
+		{
+			var p = new UX.Draggable.Drop();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				root.PointerSwipe(float2(25,25), float2(25,150), 1500);
+				Settle(root, 120);
+				Assert.AreEqual(0, p.box.WorldPosition.X, 1);
+				Assert.AreEqual(0, p.box.WorldPosition.Y, 1);
+			}
+		}
+
+		[Test]
+		public void SourceRemovedOverTarget()
+		{
+			var p = new UX.Draggable.Drop();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(300,300));
+				Assert.AreEqual(1.0, p.over.Progress);
+				Assert.AreEqual(1.0, p.dropping.Progress);
+				p.holder.Children.Remove(p.box);
+				Settle(root, 5);
+				root.PointerRelease();
+				Assert.AreEqual(0.0, p.dropping.Progress);
+			}
+		}
+
+		[Test]
+		public void DraggingOverAfterReroot()
+		{
+			var p = new UX.Draggable.Drop();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(230,230));
+				Assert.AreEqual(1.0, p.over.Progress);
+				root.PointerRelease();
+				Settle(root, 10);
+				p.holder.Children.Remove(p.box);
+				Settle(root, 2);
+				p.holder.Children.Add(p.box);
+				Settle(root, 10);
+				Assert.AreEqual(205, p.box.WorldPosition.X, 3);
+				var at = float2(p.box.WorldPosition.X, p.box.WorldPosition.Y) + float2(15);
+				DragAndHold(root, at, float2(25,25));
+				Assert.AreEqual(0.0, p.over.Progress);
+				Assert.AreEqual(10, p.box.WorldPosition.X, 3);
+				root.PointerRelease();
+				Settle(root, 10);
+				DragAndHold(root, float2(25,25), float2(300,300));
+				Assert.AreEqual(1.0, p.over.Progress);
+				root.PointerRelease();
+			}
+		}
+
+		[Test]
+		public void ClassTargetAddedLater()
+		{
+			var p = new UX.Draggable.ClassTarget();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				var zone = new UX.DropZone();
+				zone.Alignment = Fuse.Elements.Alignment.TopLeft;
+				zone.X = 250;
+				zone.Y = 250;
+				p.zones.Children.Add(zone);
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(300,300));
+				Assert.AreEqual(1.0, p.over.Progress);
+				root.PointerRelease();
+			}
+		}
+
+		[Test]
+		public void SettlesAfterFling()
+		{
+			var p = new UX.Draggable.Basic();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				root.PointerSwipe(float2(50,50), float2(150,50), 1500);
+				Settle(root, 180);
+				var t = p.drag.Translation;
+				Settle(root, 60);
+				Assert.AreEqual(t, p.drag.Translation);
+			}
+		}
+
+		[Test]
+		public void DeactivateOnDrop()
+		{
+			var p = new UX.Draggable.Drop();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(230,230));
+				Assert.AreEqual(1.0, p.over.Progress);
+				Assert.AreEqual(1.0, p.overOff.Progress);
+				Assert.AreEqual(1.0, p.dropping.Progress);
+				Assert.AreEqual(1.0, p.droppingOff.Progress);
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(1.0, p.over.Progress);
+				Assert.AreEqual(0.0, p.overOff.Progress);
+				Assert.AreEqual(1.0, p.dropping.Progress);
+				Assert.AreEqual(0.0, p.droppingOff.Progress);
+
+				DragAndHold(root, float2(215,215), float2(240,240));
+				Assert.AreEqual(1.0, p.overOff.Progress);
+				Assert.AreEqual(1.0, p.droppingOff.Progress);
+				root.PointerRelease();
+				Settle(root);
+			}
+		}
+
+		[Test]
+		public void AreaThreshold()
+		{
+			var p = new UX.Draggable.Drop();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(230,230));
+				Assert.AreEqual(1.0, p.over.Progress);
+				Assert.AreEqual(0.0, p.overHalf.Progress);
+				root.PointerMove(float2(300,300));
+				for (int i = 0; i < 20; ++i)
+					root.PointerMove(float2(300,300));
+				Assert.AreEqual(1.0, p.overHalf.Progress);
+				root.PointerRelease();
+				Settle(root);
+			}
+		}
+
+		[Test]
+		public void DropReachesTarget()
+		{
+			var p = new UX.Draggable.Drop();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				object received = null;
+				p.received.Handler += (object s, DroppableEventArgs a) => { received = a.Data; };
+				p.dropped.Data = "payload";
+				p.dropped.DataTranferMode = DataTransferMode.Move;
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(300,300));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(1, p.receivedCount.PerformedCount);
+				Assert.AreEqual("payload", received);
+				Assert.AreEqual(null, p.dropped.Data);
+				Assert.AreEqual(275, p.box.WorldPosition.X, 3);
+			}
+		}
+
+		[Test]
+		public void ReturnOnMissWithClassTarget()
+		{
+			var p = new UX.Draggable.ClassTarget();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(200,100));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(0, p.box.WorldPosition.X, 1);
+				Assert.AreEqual(0, p.box.WorldPosition.Y, 1);
+			}
+		}
+
+		[Test]
+		public void StartedAndEndedPulse()
+		{
+			var p = new UX.Draggable.Basic();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				root.PointerPress(float2(50,50));
+				root.PointerRelease();
+				Settle(root, 5);
+				Assert.AreEqual(0, p.started.PerformedCount);
+				Assert.AreEqual(0, p.ended.PerformedCount);
+				DragAndHold(root, float2(50,50), float2(150,50));
+				Assert.AreEqual(1, p.started.PerformedCount);
+				Assert.AreEqual(0, p.ended.PerformedCount);
+				root.PointerRelease();
+				Settle(root, 5);
+				Assert.AreEqual(1, p.ended.PerformedCount);
+			}
+		}
+
+		[Test]
+		public void AxisLock()
+		{
+			var p = new UX.Draggable.Basic();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				p.drag.Axis = Axis2D.X;
+				Settle(root, 2);
+				DragAndHold(root, float2(50,50), float2(150,120));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(100, p.box.WorldPosition.X, 3);
+				Assert.AreEqual(0, p.box.WorldPosition.Y, 0.01f);
+			}
+		}
+
+		[Test]
+		public void FollowsPointerInRotatedParent()
+		{
+			var p = new UX.Draggable.Rotated();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				Assert.AreEqual(200, p.box.WorldPosition.X, 1);
+				Assert.AreEqual(0, p.box.WorldPosition.Y, 1);
+				DragAndHold(root, float2(175,25), float2(275,25));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(300, p.box.WorldPosition.X, 3);
+				Assert.AreEqual(0, p.box.WorldPosition.Y, 3);
+			}
+		}
+
+		[Test]
+		public void BoundsFollowResize()
+		{
+			var p = new UX.Draggable.Bounds();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(50,50), float2(350,50));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(200, p.box.WorldPosition.X, 1);
+				p.area.Width = 200;
+				Settle(root);
+				Assert.AreEqual(100, p.box.WorldPosition.X, 1);
+			}
+		}
+
+		static void AssertRatio(float expected, float actual)
+		{
+			Assert.AreEqual(expected, actual, 0.001f);
+		}
+
+		[Test]
+		public void OverlapRatio()
+		{
+			var p = new UX.Draggable.Overlap();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				AssertRatio(0.25f, Overlap.Ratio(p.big, p.shifted));
+				AssertRatio(1, Overlap.Ratio(p.inner, p.big));
+				AssertRatio(1, Overlap.Ratio(p.big, p.inner));
+				Assert.AreEqual(Float.MinValue, Overlap.Ratio(p.big, p.touching));
+				Assert.AreEqual(Float.MinValue, Overlap.Ratio(p.corner, p.diamond));
+				AssertRatio(1, Overlap.Ratio(p.inner, p.diamond));
+				AssertRatio(0.25f, Overlap.Ratio(p.scaled, p.far));
+				AssertRatio(0.25f, Overlap.Ratio(p.far, p.scaled));
+			}
+		}
+
+		[Test]
+		public void DropOntoListItem()
+		{
+			var p = new UX.Draggable.List();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				root.StepFrameJS();
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(150,250));
+				root.PointerRelease();
+				Settle(root, 5);
+				root.StepFrameJS();
+				Assert.AreEqual("b:7:7", p.resultText.Value);
+			}
+		}
+
+		[Test]
+		public void DropOntoRecycledListItem()
+		{
+			var p = new UX.Draggable.RecycledList();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				root.StepFrameJS();
+				Settle(root, 2);
+				p.scroll.ScrollPosition = float2(0, 1000);
+				Settle(root, 5);
+				int rows = 0;
+				for (var r = p.list.FirstChild<UX.RecycledRow>(); r != null; r = r.NextSibling<UX.RecycledRow>())
+					rows++;
+				Assert.IsTrue(rows > 0 && rows < 20);
+				DragAndHold(root, float2(25,25), float2(225,75));
+				root.PointerRelease();
+				Settle(root, 5);
+				root.StepFrameJS();
+				Assert.AreEqual("r21", p.resultText.Value);
+			}
+		}
+
+	}
+}

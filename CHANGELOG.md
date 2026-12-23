@@ -38,6 +38,19 @@
 ### Fuse.Nodes
 - Expose `MouseButton`, `Modifiers`, and button/modifier state properties on `PointerEventData` and `PointerEventArgs`
 
+### Fuse.Physics
+- Fix a crash when a `Draggable` element is removed while it is pressed or dragged, and dragging after it is added again
+- Keep the dragged element under the finger, also inside a scaled or rotated parent and with `Bounds`
+- Stop a fling when `Dropped` returns the element with `TargetMissAction="Return"`, and support `Return` with `ToTargetUxClass`
+- Find `ToTargetUxClass` targets added after the drag source, and ignore removed ones
+- Turn off `WhileDroppingBy` on the target when the dragged element is removed, and let `WhileDraggingOver` work again after it is added back
+- Don't fire `Dropped` when the dragged element is removed, and keep an explicitly set `Draggable` and `Handler` after unrooting
+- Add `DeactivateOnDrop` to `WhileDraggingOver` and `WhileDroppingBy` to turn them off when the drag ends
+- Take scaling and rotation into account when measuring the overlap between a dragged element and its targets
+- Setting `Draggable.Translation` moves the element in the same frame
+- `Dropped` handlers get `args.target` and `args.source`, the data of the target and dragged elements, so drops onto `Each` items can tell which item was hit
+- Document `Draggable`, `DragStarted`, `DragEnded`, `WhileDraggingOver`, `WhileDroppingBy` and `Dropped`
+
 ### Fuse.PushNotifications
 - Build with the current Android Gradle Plugin: google-services 4.6.0 and firebase-messaging 26.0.3, overridable in the project file. Android apps that use push notifications now need `minVersion` 24
 - Leave out Firebase Analytics. Add it to your app if you use it
@@ -49,7 +62,6 @@
 - Deliver taps that launch the app, and notifications in the foreground, through `UNUserNotificationCenter` on iOS, without breaking `Fuse.LocalNotifications`
 - Make `isRegisteredForRemoteNotifications` return the real state on iOS and Android
 - Support device tokens of any length on iOS
-
 ### Fuse.Scripting
 - Stop retaining removed JavaScript trees, HTTP requests, and modules (#1537)
 - Replace third-party WebSocket libraries with native implementations (#1527)
