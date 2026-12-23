@@ -55,7 +55,7 @@
 - Add `Draggable.DrawOnTop` to draw the dragged element above everything else, so it can be dragged out of a `ScrollView`
 - Add `Draggable.HoldDuration` to start a drag only after a press and hold, so lists still scroll with a swipe
 - Add `Draggable.Handle` to start drags only from part of the element
-- Add `TargetHitAction="Snap"` to `Dropped`, animate `TargetMissAction="Return"`, and apply `AreaThreshold` to `Dropped`
+- Add `TargetHitAction="Snap"` to `Dropped`, which pulses once the element has landed on the target; animate `TargetMissAction="Return"`, and apply `AreaThreshold` to `Dropped`
 - Add the `Drop` trigger action to drop an element onto a target without dragging, for example from a button
 - Leave out parts of a drop target hidden by a `ScrollView` or `ClipToBounds`, and ignore hidden targets
 

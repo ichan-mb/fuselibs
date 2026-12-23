@@ -503,10 +503,51 @@ namespace Fuse.Physics.Test
 				Settle(root, 2);
 				DragAndHold(root, float2(25,25), float2(230,230));
 				root.PointerRelease();
+				root.StepFrame();
+				root.StepFrame();
+				Assert.AreEqual(0, p.received.PerformedCount);
 				Settle(root);
 				Assert.AreEqual(1, p.received.PerformedCount);
 				Assert.AreEqual(275, p.box.WorldPosition.X, 1);
 				Assert.AreEqual(275, p.box.WorldPosition.Y, 1);
+			}
+		}
+
+		[Test]
+		public void GrabDuringSnapDrops()
+		{
+			var p = new UX.Draggable.Snap();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(230,230));
+				root.PointerRelease();
+				root.StepFrame();
+				root.StepFrame();
+				Assert.AreEqual(0, p.received.PerformedCount);
+				var at = p.box.WorldPosition.XY + float2(25);
+				DragAndHold(root, at, at - float2(100));
+				root.StepFrame();
+				Assert.AreEqual(1, p.received.PerformedCount);
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(1, p.received.PerformedCount);
+			}
+		}
+
+		[Test]
+		public void RemovedDuringSnapDoesNotDrop()
+		{
+			var p = new UX.Draggable.Snap();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(230,230));
+				root.PointerRelease();
+				root.StepFrame();
+				p.Children.Remove(p.box);
+				Settle(root);
+				Assert.AreEqual(0, p.received.PerformedCount);
 			}
 		}
 

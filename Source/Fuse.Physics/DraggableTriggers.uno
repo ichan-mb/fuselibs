@@ -652,6 +652,11 @@ namespace Fuse.Physics
 		`TargetMissAction="Return"` moves it back to where layout placed it. Both animate. The @Drop
 		action performs the same drop without dragging, for example from a button. Removing the dragged element while it is being dragged doesn't drop it.
 
+		With `Snap`, both sides pulse once the element has landed on the target, not when the pointer
+		is released. A `Handler` can then move the item in your data, for example from a list inside a
+		@ScrollView to another list, after the user has seen it snap into place. Grabbing the element
+		again before it lands drops it at once; removing it before it lands cancels the drop.
+
 		## Dropping onto items of a list
 
 		Targets created by an `Each` can't be referenced by name, so give them a `ux:Class` and use
@@ -782,7 +787,8 @@ namespace Fuse.Physics
 		/**
 			What happens when the element is dropped onto a target. Defaults to `Stay`.
 
-			`Snap` moves the element so that its center lines up with the center of the target.
+			`Snap` moves the element so that its center lines up with the center of the target, and
+			the drop pulses once it has landed.
 		*/
 		public TargetHitAction TargetHitAction { get; set; }
 
@@ -862,9 +868,33 @@ namespace Fuse.Physics
 
 		internal void DropOn(Body body, Element source, Element target)
 		{
-			DroppedAction(source, target);
 			if (TargetHitAction == TargetHitAction.Snap && body != null)
-				body.AnimateTo(body.Position.XY + Overlap.CenterOffset(source, target));
+			{
+				var snap = new SnapDrop(this, source, target);
+				body.AnimateTo(body.Position.XY + Overlap.CenterOffset(source, target), snap.Arrived);
+				return;
+			}
+			DroppedAction(source, target);
+		}
+
+		class SnapDrop
+		{
+			readonly Dropped _dropped;
+			readonly Element _source;
+			readonly Element _target;
+
+			public SnapDrop(Dropped dropped, Element source, Element target)
+			{
+				_dropped = dropped;
+				_source = source;
+				_target = target;
+			}
+
+			public void Arrived()
+			{
+				if (_dropped.IsRootingCompleted && _source.IsRootingCompleted && _target.IsRootingCompleted)
+					_dropped.DroppedAction(_source, _target);
+			}
 		}
 
 		protected override void OnRooted()

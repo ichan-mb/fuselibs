@@ -95,6 +95,7 @@ namespace Fuse.Physics
 			if (_draggable != null)
 				_draggable.RemovePropertyListener(this);
 			Visual.Children.Remove(_translation);
+			_arrived = null;
 		}
 
 		internal static Body Pin(Visual n)
@@ -114,7 +115,7 @@ namespace Fuse.Physics
 			if (_motionOwner != null) return false;
 
 			_motionOwner = owner;
-			_hasGoal = false;
+			ClearGoal();
 			DraggableTrigger.DragBegan(Visual);
 
 			for (var fft = Visual.FirstChild<DragStarted>(); fft != null; fft = fft.NextSibling<DragStarted>())
@@ -241,13 +242,30 @@ namespace Fuse.Physics
 
 		bool _hasGoal;
 		float3 _goal;
+		Action _arrived;
 
 		internal void AnimateTo(float2 goal)
 		{
+			AnimateTo(goal, null);
+		}
+
+		internal void AnimateTo(float2 goal, Action arrived)
+		{
+			ClearGoal();
 			_goal = float3(goal, 0);
 			_hasGoal = true;
+			_arrived = arrived;
 			_velocity = float3(0);
 			World.Wake();
+		}
+
+		void ClearGoal()
+		{
+			_hasGoal = false;
+			var arrived = _arrived;
+			_arrived = null;
+			if (arrived != null)
+				UpdateManager.AddDeferredAction(arrived);
 		}
 
 		const float GoalSpeed = 12;
@@ -261,7 +279,7 @@ namespace Fuse.Physics
 				if (Vector.Length(d) < 0.5f)
 				{
 					_position = _goal;
-					_hasGoal = false;
+					ClearGoal();
 				}
 				else
 				{
@@ -285,7 +303,7 @@ namespace Fuse.Physics
 				{
 					_position = float3(t.X, t.Y, 0);
 					_velocity = float3(0);
-					_hasGoal = false;
+					ClearGoal();
 					_translation.Vector = _position;
 					World.Wake();
 				}

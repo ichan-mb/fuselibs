@@ -9,7 +9,7 @@ namespace Fuse.Physics
 
 		`Drop` does what releasing a dragged element over the target does: the @Dropped triggers of
 		`Source` that accept `Target` pulse, the matching `Dropped` triggers of `Target` pulse and
-		receive the `Data`, and `TargetHitAction="Snap"` moves the element to the target.
+		receive the `Data`, and `TargetHitAction="Snap"` moves the element to the target first.
 
 		Use it to offer a way to move items that doesn't need dragging, for example buttons or a
 		menu for users of screen readers or switch controls, who can't drag:
