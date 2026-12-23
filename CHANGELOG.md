@@ -18,6 +18,7 @@
 - Pass touches through native iOS panels that draw nothing (#1522)
 - Clip Android elements to their bounds when ClipToBounds is set (#1521)
 - Fix rendering and layout for Android edge-to-edge windows (#1519)
+- Stop a native ScrollView from scrolling once a Fuse gesture inside it takes over, such as a `Draggable` drag
 
 ### Fuse.Controls.Panels
 - Desktop: Pin pixel buffer with `GCHandle` in `Panel.Capture` `SavePng` to prevent GC relocation hazards and ensure `Bitmap` disposal
