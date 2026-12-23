@@ -38,6 +38,44 @@ namespace Fuse.Physics
 		</Panel>
 		```
 
+		## Starting the drag
+
+		* A drag starts as soon as the pointer moves. Inside a @ScrollView that scrolls in the same
+		  direction, set @HoldDuration so that a quick swipe scrolls and a press and hold picks the
+		  element up.
+		* @Handle limits where a drag can start, for example to a grip icon. The whole element moves.
+
+		In this list a task is picked up by holding its grip, and can be dragged out of the list onto a
+		`DoneZone`, a `ux:Class` of drop targets elsewhere on the screen:
+
+		```xml
+		<ScrollView>
+			<StackPanel>
+				<Each Items="{tasks}">
+					<Panel Height="56" Color="#fff">
+						<Text Value="{title}" Margin="16,0" Alignment="CenterLeft" />
+						<Panel ux:Name="grip" Width="48" Alignment="Right">
+							<Text Value="=" Alignment="Center" />
+						</Panel>
+						<Draggable Handle="grip" HoldDuration="0.3" DrawOnTop="true" />
+						<Dropped ToTargetUxClass="DoneZone" TargetMissAction="Return" />
+					</Panel>
+				</Each>
+			</StackPanel>
+		</ScrollView>
+		```
+
+		## Dragging out of a ScrollView
+
+		An element is drawn inside its ancestors, so a @ScrollView, or any element with `ClipToBounds`,
+		cuts it off at its edge, and elements declared before it are drawn over it. Set @DrawOnTop to
+		draw the element above everything else from the start of the drag until it comes to rest.
+
+		The element still belongs to its place in the tree. Once it comes to rest it is drawn inside its
+		ancestors again, so if it was left outside the @ScrollView it is clipped away. After a drop
+		onto a target outside, move the item in your data, for example from one list to another. Use
+		`TargetMissAction="Return"` on @Dropped to send it back when it misses.
+
 		## Reacting to a drag
 
 		* @WhileDragging is active while the user is dragging the element.
@@ -75,6 +113,8 @@ namespace Fuse.Physics
 		  ignored until the first one is released.
 		* Removing the element while it is being dragged ends the drag. @DragEnded pulses, but
 		  @Dropped does not.
+		* Users of screen readers or switch controls can't drag. Offer another way to do the same
+		  thing, such as a button that uses the @Drop action.
 
 		@mount Physics
 	*/
@@ -148,6 +188,59 @@ namespace Fuse.Physics
 		*/
 		public Axis2D Axis { get; set; }
 
+		[WeakReference]
+		Element _handle;
+
+		/**
+			The element the user presses to drag.
+
+			By default the whole element is the drag area. Set `Handle` to an element, such as a grip
+			icon, to start drags only from there. The whole element still moves.
+		*/
+		public Element Handle
+		{
+			get { return _handle; }
+			set
+			{
+				if (_handle == value)
+					return;
+				_handle = value;
+				if (_gesture != null)
+				{
+					_unrooting = true;
+					_gesture.Dispose();
+					_unrooting = false;
+					_gesture = Input.Gestures.Add(this, GestureTarget, GestureType.Multi);
+				}
+			}
+		}
+
+		/**
+			How long, in seconds, the pointer must be held still before a drag can start.
+
+			Defaults to `0`: the drag starts as soon as the pointer moves. Set it, for example to `0.4`,
+			for elements inside a @ScrollView that scrolls in the same direction. A quick swipe then
+			scrolls, and the user presses and holds to pick the element up. The drag starts when the
+			time has passed, so @WhileDragging and @DragStarted react before the pointer moves.
+		*/
+		public float HoldDuration { get; set; }
+
+		/**
+			Whether the element is drawn above all other content while it is dragged.
+
+			Defaults to `false`. When `true`, from the start of a drag until the element has come to
+			rest, it is drawn on top of everything else and is not clipped by its ancestors, so it can
+			be dragged out of a @ScrollView or any element with `ClipToBounds`. It is drawn with its
+			own opacity and effects, but without those of its ancestors. A @NativeViewHost still
+			clips the native views inside it to its own bounds.
+		*/
+		public bool DrawOnTop { get; set; }
+
+		Visual GestureTarget
+		{
+			get { return _handle != null ? (Visual)_handle : Parent; }
+		}
+
 		protected override void OnRooted()
 		{
 			base.OnRooted();
@@ -156,7 +249,7 @@ namespace Fuse.Physics
 			_body = Body.Pin(Parent);
 			_body.World.AddRule(this);
 
-			_gesture = Input.Gestures.Add( this, Parent, GestureType.Multi);
+			_gesture = Input.Gestures.Add(this, GestureTarget, GestureType.Multi);
 
 			_placedElement = Parent as Element;
 			if (_placedElement != null)
@@ -173,6 +266,8 @@ namespace Fuse.Physics
 			_gesture.Dispose();
 			_gesture = null;
 			_unrooting = false;
+			StopHold();
+			SetOnTop(false);
 
 			if (_placedElement != null)
 				_placedElement.Placed -= OnPlaced;
@@ -214,6 +309,8 @@ namespace Fuse.Physics
 			get
 			{
 				float sig = _point.Down == -1 ? 0f : Vector.Length( _point.Current - _point.Start );
+				if (HoldDuration > 0 && !_hasLock)
+					sig = _holdReady ? 100f : 0f;
 
 				return new GesturePriorityConfig( GesturePriority.Low, sig );
 			}
@@ -222,7 +319,67 @@ namespace Fuse.Physics
 		void IGesture.OnLostCapture(bool forced)
 		{
 			_point.Down = -1;
+			StopHold();
+			_holdReady = false;
 			EndDrag();
+		}
+
+		bool _holdReady;
+		bool _holdWaiting;
+		double _pressTime;
+		PointerEventArgs _lastArgs;
+
+		void StartHold(PointerEventArgs args)
+		{
+			_holdReady = false;
+			_pressTime = Time.FrameTime;
+			_lastArgs = args;
+			if (!_holdWaiting)
+			{
+				UpdateManager.AddAction(HoldUpdate);
+				_holdWaiting = true;
+			}
+		}
+
+		void StopHold()
+		{
+			_lastArgs = null;
+			if (_holdWaiting)
+			{
+				UpdateManager.RemoveAction(HoldUpdate);
+				_holdWaiting = false;
+			}
+		}
+
+		void HoldUpdate()
+		{
+			if (_point.Down == -1 || _gesture == null)
+			{
+				StopHold();
+				return;
+			}
+			if (Time.FrameTime - _pressTime < HoldDuration)
+				return;
+			var args = _lastArgs;
+			StopHold();
+			_holdReady = true;
+			_gesture.RequestCapture(args);
+		}
+
+		bool _onTop;
+
+		void SetOnTop(bool on)
+		{
+			if (_onTop == on)
+				return;
+			var element = Parent as Element;
+			if (element == null)
+				return;
+			_onTop = on;
+			if (on)
+				Element.AddDrawOnTop(element);
+			else
+				Element.RemoveDrawOnTop(element);
 		}
 
 		bool _unrooting;
@@ -246,12 +403,15 @@ namespace Fuse.Physics
 
 			_point.Down = args.PointIndex;
 			_point.Current = _point.Start = _point.Previous = GetPointerPosition(args);
+			if (HoldDuration > 0)
+				StartHold(args);
 
 			return GestureRequest.Capture;
 		}
 
 		GestureRequest IGesture.OnPointerReleased(PointerReleasedArgs args)
 		{
+			StopHold();
 			EndDrag();
 			return GestureRequest.Cancel;
 		}
@@ -271,6 +431,8 @@ namespace Fuse.Physics
 
 				_body.SetPointerPosition(_point.Current);
 
+				if (DrawOnTop)
+					SetOnTop(true);
 				WhileDragging.Begin(_body.Visual);
 			}
 		}
@@ -281,6 +443,17 @@ namespace Fuse.Physics
 		GestureRequest IGesture.OnPointerMoved(PointerMovedArgs args)
 		{
 			_point.Current = GetPointerPosition(args);
+
+			if (HoldDuration > 0 && !_hasLock && !_holdReady)
+			{
+				_lastArgs = args;
+				if (Vector.Length(_point.Current - _point.Start) > Gesture.HardCaptureSignificanceThreshold)
+				{
+					StopHold();
+					return GestureRequest.Cancel;
+				}
+				return GestureRequest.Capture;
+			}
 
 			if (_hasLock) {
 				var delta = ToMotionSpace(_point.Current) - ToMotionSpace(_point.Previous);
@@ -311,11 +484,14 @@ namespace Fuse.Physics
 			_body.ConstrainToBounds(Bounds);
 
 			_forceMotion = float3(0);
+
+			if (_onTop && !_hasLock && _body.IsAtRest)
+				SetOnTop(false);
 		}
 
 		bool IIdleRule.IsIdle
 		{
-			get { return _forceMotion.X == 0 && _forceMotion.Y == 0 && _forceMotion.Z == 0; }
+			get { return !_onTop && _forceMotion.X == 0 && _forceMotion.Y == 0 && _forceMotion.Z == 0; }
 		}
 	}
 

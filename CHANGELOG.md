@@ -52,6 +52,12 @@
 - Setting `Draggable.Translation` moves the element in the same frame
 - `Dropped` handlers get `args.target` and `args.source`, the data of the target and dragged elements, so drops onto `Each` items can tell which item was hit
 - Document `Draggable`, `DragStarted`, `DragEnded`, `WhileDraggingOver`, `WhileDroppingBy` and `Dropped`
+- Add `Draggable.DrawOnTop` to draw the dragged element above everything else, so it can be dragged out of a `ScrollView`
+- Add `Draggable.HoldDuration` to start a drag only after a press and hold, so lists still scroll with a swipe
+- Add `Draggable.Handle` to start drags only from part of the element
+- Add `TargetHitAction="Snap"` to `Dropped`, animate `TargetMissAction="Return"`, and apply `AreaThreshold` to `Dropped`
+- Add the `Drop` trigger action to drop an element onto a target without dragging, for example from a button
+- Leave out parts of a drop target hidden by a `ScrollView` or `ClipToBounds`, and ignore hidden targets
 
 ### Fuse.PushNotifications
 - Build with the current Android Gradle Plugin: google-services 4.6.0 and firebase-messaging 26.0.3, overridable in the project file. Android apps that use push notifications now need `minVersion` 24

@@ -5,9 +5,12 @@ namespace Fuse.Physics
 {
 	static class Overlap
 	{
-		static float2[] _source = new float2[16];
-		static float2[] _scratch = new float2[16];
-		static float2[] _target = new float2[4];
+		const int MaxPoints = 64;
+		static float2[] _target = new float2[MaxPoints];
+		static float2[] _source = new float2[MaxPoints];
+		static float2[] _bufA = new float2[MaxPoints];
+		static float2[] _bufB = new float2[MaxPoints];
+		static float2[] _clip = new float2[4];
 
 		static void Corners(Element e, float2[] dst)
 		{
@@ -35,49 +38,91 @@ namespace Fuse.Physics
 			return (b.X - a.X) * (p.Y - a.Y) - (b.Y - a.Y) * (p.X - a.X);
 		}
 
-		internal static float Ratio(Element source, Element target)
+		static int Clip(float2[] subject, int n, float2[] clip, int m)
 		{
-			Corners(target, _target);
-			Corners(source, _source);
-
-			var targetArea = SignedArea(_target, 4);
-			var sign = targetArea < 0 ? -1f : 1f;
-			targetArea = Math.Abs(targetArea);
-			var sourceArea = Math.Abs(SignedArea(_source, 4));
-			if (targetArea <= 0 || sourceArea <= 0)
-				return Float.MinValue;
-
-			var input = _source;
-			var output = _scratch;
-			var n = 4;
-			for (int e = 0; e < 4 && n > 0; e++)
+			var sign = SignedArea(clip, m) < 0 ? -1f : 1f;
+			for (int i = 0; i < n; i++)
+				_bufA[i] = subject[i];
+			var input = _bufA;
+			var output = _bufB;
+			for (int e = 0; e < m && n > 0; e++)
 			{
-				var c0 = _target[e];
-				var c1 = _target[(e + 1) % 4];
-				var m = 0;
-				for (int i = 0; i < n; i++)
+				var c0 = clip[e];
+				var c1 = clip[(e + 1) % m];
+				var k = 0;
+				for (int i = 0; i < n && k < MaxPoints - 2; i++)
 				{
 					var p = input[i];
 					var q = input[(i + 1) % n];
 					var dp = Side(c0, c1, p) * sign;
 					var dq = Side(c0, c1, q) * sign;
 					if (dp >= 0)
-						output[m++] = p;
+						output[k++] = p;
 					if ((dp >= 0) != (dq >= 0))
-						output[m++] = p + (q - p) * (dp / (dp - dq));
+						output[k++] = p + (q - p) * (dp / (dp - dq));
 				}
-				n = m;
+				n = k;
 				var t = input;
 				input = output;
 				output = t;
 			}
+			for (int i = 0; i < n; i++)
+				subject[i] = input[i];
+			return n;
+		}
 
+		static int VisibleTarget(Element target)
+		{
+			Corners(target, _target);
+			var n = 4;
+			for (var v = target.Parent; v != null && n > 0; v = v.Parent)
+			{
+				var e = v as Element;
+				if (e == null || !e.ClipToBounds)
+					continue;
+				Corners(e, _clip);
+				n = Clip(_target, n, _clip, 4);
+			}
+			return n;
+		}
+
+		internal static float Ratio(Element source, Element target)
+		{
+			if (!target.IsVisible)
+				return Float.MinValue;
+
+			var tn = VisibleTarget(target);
+			if (tn < 3)
+				return Float.MinValue;
+			var targetArea = Math.Abs(SignedArea(_target, tn));
+
+			Corners(source, _source);
+			var sourceArea = Math.Abs(SignedArea(_source, 4));
+			if (targetArea < 0.001f || sourceArea < 0.001f)
+				return Float.MinValue;
+
+			var n = Clip(_source, 4, _target, tn);
 			if (n < 3)
 				return Float.MinValue;
-			var area = Math.Abs(SignedArea(input, n));
+			var area = Math.Abs(SignedArea(_source, n));
 			if (area < 0.001f)
 				return Float.MinValue;
 			return area / Math.Min(sourceArea, targetArea);
+		}
+
+		static float2 Center(Element e)
+		{
+			return Vector.TransformCoordinate(e.ActualSize * 0.5f, e.WorldTransform);
+		}
+
+		internal static float2 CenterOffset(Element source, Element target)
+		{
+			var space = source.Parent;
+			var from = Center(source);
+			var to = Center(target);
+			if (space == null)
+				return to - from;
+			return space.WindowToLocal(to) - space.WindowToLocal(from);
 		}
 	}
 }

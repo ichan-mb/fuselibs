@@ -114,6 +114,7 @@ namespace Fuse.Physics
 			if (_motionOwner != null) return false;
 
 			_motionOwner = owner;
+			_hasGoal = false;
 			DraggableTrigger.DragBegan(Visual);
 
 			for (var fft = Visual.FirstChild<DragStarted>(); fft != null; fft = fft.NextSibling<DragStarted>())
@@ -165,7 +166,7 @@ namespace Fuse.Physics
 
 		internal bool IsAtRest
 		{
-			get { return _motionOwner == null && _velocity.X == 0 && _velocity.Y == 0 && _velocity.Z == 0; }
+			get { return _motionOwner == null && !_hasGoal && _velocity.X == 0 && _velocity.Y == 0 && _velocity.Z == 0; }
 		}
 
 		internal float3 WorldPosition
@@ -238,9 +239,37 @@ namespace Fuse.Physics
 			}
 		}
 
+		bool _hasGoal;
+		float3 _goal;
+
+		internal void AnimateTo(float2 goal)
+		{
+			_goal = float3(goal, 0);
+			_hasGoal = true;
+			_velocity = float3(0);
+			World.Wake();
+		}
+
+		const float GoalSpeed = 12;
+
 		void ApplyMotion(double deltaTime)
 		{
 			if (_motionOwner != null) return;
+			if (_hasGoal)
+			{
+				var d = _goal - _position;
+				if (Vector.Length(d) < 0.5f)
+				{
+					_position = _goal;
+					_hasGoal = false;
+				}
+				else
+				{
+					_position += d * Math.Min(1f, (float)deltaTime * GoalSpeed);
+				}
+				_velocity = float3(0);
+				return;
+			}
 			_position += _velocity * (float)deltaTime * 5;
 			if (Vector.Length(_velocity) < RestVelocity)
 				_velocity = float3(0);
@@ -256,6 +285,7 @@ namespace Fuse.Physics
 				{
 					_position = float3(t.X, t.Y, 0);
 					_velocity = float3(0);
+					_hasGoal = false;
 					_translation.Vector = _position;
 					World.Wake();
 				}

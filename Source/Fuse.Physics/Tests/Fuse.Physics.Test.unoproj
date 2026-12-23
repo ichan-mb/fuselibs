@@ -1,5 +1,5 @@
 {
-  "outputType": "test",
+  "outputType": "appTest",
   "references": [
     "Fuse",
     "Uno.Testing"

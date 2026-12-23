@@ -125,6 +125,9 @@ namespace Fuse.Physics
 		The overlap is a ratio from 0 to 1: the intersected area divided by the area of the smaller of
 		the two elements. `1` means the smaller element is completely covered by the other one.
 		Elements that only touch at the edges don't overlap.
+
+		Only the visible part of a target counts. Parts cut off by a @ScrollView, or by any ancestor
+		with `ClipToBounds`, are left out, and hidden targets are ignored.
 	*/
 	public abstract class DraggableTrigger: Fuse.Triggers.WhileTrigger
 	{
@@ -611,12 +614,21 @@ namespace Fuse.Physics
 		Move
 	}
 
+	/** What happens when an element is dropped onto a target of its @Dropped. */
+	public enum TargetHitAction
+	{
+		/** The element stays where it was dropped. */
+		Stay,
+		/** The element moves so that its center lines up with the center of the target. */
+		Snap
+	}
+
 	/** What happens when an element is dropped outside every target of its @Dropped. */
 	public enum TargetMissAction
 	{
 		/** The element stays where it was dropped. */
 		Stay,
-		/** The element goes back to its layout position, and any throw is stopped. */
+		/** The element moves back to its layout position, and any throw is stopped. */
 		Return
 	}
 
@@ -634,7 +646,11 @@ namespace Fuse.Physics
 		  receives the dragged element's `Data`.
 
 		When the element overlaps several targets of `ToTargetUxClass`, it is dropped onto the one it
-		overlaps the most. Removing the dragged element while it is being dragged doesn't drop it.
+		overlaps the most. Set `AreaThreshold` to require a minimum overlap for the drop.
+
+		`TargetHitAction="Snap"` moves the element onto the target, centered, and
+		`TargetMissAction="Return"` moves it back to where layout placed it. Both animate. The @Drop
+		action performs the same drop without dragging, for example from a button. Removing the dragged element while it is being dragged doesn't drop it.
 
 		## Dropping onto items of a list
 
@@ -763,6 +779,13 @@ namespace Fuse.Physics
 			}
 		}
 
+		/**
+			What happens when the element is dropped onto a target. Defaults to `Stay`.
+
+			`Snap` moves the element so that its center lines up with the center of the target.
+		*/
+		public TargetHitAction TargetHitAction { get; set; }
+
 		TargetMissAction _missAction = TargetMissAction.Stay;
 		/** What happens when the element is released outside every target. Defaults to `Stay`. */
 		public TargetMissAction TargetMissAction
@@ -808,27 +831,40 @@ namespace Fuse.Physics
 		internal void OnTriggered(Body body, float3 position)
 		{
 			var source = Parent as Element;
+			if (source == null || (To == null && ToTargetUxClass == null))
+				return;
+
+			var target = FindDropTarget(source);
+			if (target != null)
+				DropOn(body, source, target);
+			else if (TargetMissAction == TargetMissAction.Return && body != null)
+				body.AnimateTo(float2(0));
+		}
+
+		Element FindDropTarget(Element source)
+		{
+			var threshold = Math.Max(0f, AreaThreshold);
 			if (ToTargetUxClass != null)
 			{
-				var target = FindBestOverlaps(source);
-				if (target.OverlappedElement != null)
-				{
-					DroppedAction(source, target.OverlappedElement);
-					return;
-				}
+				var best = FindBestOverlaps(source);
+				return best.OverlappedArea > threshold ? best.OverlappedElement : null;
 			}
-			else if (To != null && CheckOverlap(source, To) > 0)
-			{
-				DroppedAction(source, To);
-				return;
-			}
-			else if (To == null)
-			{
-				return;
-			}
+			if (To != null && CheckOverlap(source, To) > threshold)
+				return To;
+			return null;
+		}
 
-			if (TargetMissAction == TargetMissAction.Return && Draggable != null)
-				Draggable.Translation = float2(0,0);
+		internal bool Accepts(Element target)
+		{
+			return target != null && (target == To ||
+				(ToTargetUxClass != null && target.GetType().FullName == ToTargetUxClass));
+		}
+
+		internal void DropOn(Body body, Element source, Element target)
+		{
+			DroppedAction(source, target);
+			if (TargetHitAction == TargetHitAction.Snap && body != null)
+				body.AnimateTo(body.Position.XY + Overlap.CenterOffset(source, target));
 		}
 
 		protected override void OnRooted()

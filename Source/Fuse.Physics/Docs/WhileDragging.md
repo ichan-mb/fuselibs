@@ -5,7 +5,8 @@ the screen.
 ## When it is active
 
 * It activates once the pointer has moved far enough to start the drag. Pressing the element without moving
-  does not activate it. Use @WhilePressed for feedback on the press itself.
+  does not activate it. Use @WhilePressed for feedback on the press itself. With `HoldDuration` set on the
+  `Draggable`, it activates when the pointer has been held for that long, before it moves.
 * It deactivates when the pointer is released, when another gesture takes over, or when the element is
   removed. If the element was thrown, it deactivates right away while the element is still sliding.
 * Place it in the same element as the `Draggable`. A `WhileDragging` in a child element, or in another

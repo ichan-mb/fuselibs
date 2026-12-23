@@ -393,6 +393,9 @@ namespace Fuse.Physics.Test
 				AssertRatio(1, Overlap.Ratio(p.inner, p.diamond));
 				AssertRatio(0.25f, Overlap.Ratio(p.scaled, p.far));
 				AssertRatio(0.25f, Overlap.Ratio(p.far, p.scaled));
+				Assert.AreEqual(Float.MinValue, Overlap.Ratio(p.hiddenProbe, p.clipped));
+				AssertRatio(1, Overlap.Ratio(p.visibleProbe, p.clipped));
+				Assert.AreEqual(Float.MinValue, Overlap.Ratio(p.big, p.invisible));
 			}
 		}
 
@@ -469,6 +472,151 @@ namespace Fuse.Physics.Test
 				Settle(root, 900);
 				Assert.AreEqual(100, Vector.Length(p.a.WorldPosition - p.b.WorldPosition), 1);
 				Assert.IsFalse(world.IsSimulating);
+			}
+		}
+
+		[Test]
+		public void DragOnlyFromHandle()
+		{
+			var p = new UX.Draggable.Handle();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(80,80), float2(180,80));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(0, p.box.WorldPosition.X, 0.01f);
+
+				DragAndHold(root, float2(10,10), float2(110,10));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(100, p.box.WorldPosition.X, 3);
+			}
+		}
+
+		[Test]
+		public void SnapToTarget()
+		{
+			var p = new UX.Draggable.Snap();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(230,230));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(1, p.received.PerformedCount);
+				Assert.AreEqual(275, p.box.WorldPosition.X, 1);
+				Assert.AreEqual(275, p.box.WorldPosition.Y, 1);
+			}
+		}
+
+		[Test]
+		public void ReturnIsAnimated()
+		{
+			var p = new UX.Draggable.Snap();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(125,25));
+				root.PointerRelease();
+				root.StepFrame();
+				root.StepFrame();
+				Assert.IsTrue(p.box.WorldPosition.X > 5);
+				Settle(root);
+				Assert.AreEqual(0, p.box.WorldPosition.X, 0.01f);
+				Assert.AreEqual(0, p.received.PerformedCount);
+			}
+		}
+
+		[Test]
+		public void DropAction()
+		{
+			var p = new UX.Draggable.Snap();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				p.go.Value = true;
+				Settle(root);
+				Assert.AreEqual(1, p.received.PerformedCount);
+				Assert.AreEqual(275, p.box.WorldPosition.X, 1);
+				Assert.AreEqual(275, p.box.WorldPosition.Y, 1);
+			}
+		}
+
+		[Test]
+		public void QuickSwipeScrollsWithHold()
+		{
+			var p = new UX.Draggable.Hold();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				root.PointerSwipe(float2(50,90), float2(50,10), 300);
+				Settle(root);
+				Assert.IsTrue(p.scroll.ScrollPosition.Y > 10);
+				Assert.AreEqual(0, p.started.PerformedCount);
+				Assert.AreEqual(float2(0), p.drag.Translation);
+			}
+		}
+
+		[Test]
+		public void HoldStartsDrag()
+		{
+			var p = new UX.Draggable.Hold();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				root.PointerPress(float2(50,50));
+				Settle(root, 10);
+				Assert.AreEqual(0, p.started.PerformedCount);
+				Settle(root, 20);
+				Assert.AreEqual(1, p.started.PerformedCount);
+				Assert.AreEqual(1.0, p.whileDragging.Progress);
+
+				root.PointerSlide(float2(50,50), float2(50,150), 300);
+				for (int i = 0; i < 20; ++i)
+					root.PointerMove(float2(50,150));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(0, p.scroll.ScrollPosition.Y, 0.01f);
+				Assert.AreEqual(100, p.box.WorldPosition.Y, 3);
+			}
+		}
+
+		static readonly float4 Red = float4(1,0,0,1);
+		static readonly float4 Blue = float4(0,0,1,1);
+
+		[Test]
+		public void ClippedWithoutDrawOnTop()
+		{
+			var p = new UX.Draggable.OnTop();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(225,225));
+				using (var fb = root.CaptureDraw())
+					fb.AssertPixel(Blue, int2(225,225), 0.01f);
+				root.PointerRelease();
+			}
+		}
+
+		[Test]
+		public void DrawOnTopWhileDragging()
+		{
+			var p = new UX.Draggable.OnTop();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				p.drag.DrawOnTop = true;
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(225,225));
+				using (var fb = root.CaptureDraw())
+				{
+					fb.AssertPixel(Red, int2(225,225), 0.01f);
+					fb.AssertPixel(Blue, int2(290,290), 0.01f);
+				}
+				root.PointerRelease();
+				Settle(root, 240);
+				using (var fb = root.CaptureDraw())
+					fb.AssertPixel(Blue, int2(225,225), 0.01f);
 			}
 		}
 	}

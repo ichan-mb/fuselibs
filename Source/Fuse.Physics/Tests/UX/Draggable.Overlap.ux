@@ -11,4 +11,10 @@
 		<Scaling Factor="2"/>
 	</Panel>
 	<Panel ux:Name="far" Width="50" Height="50" X="75" Y="75" Alignment="TopLeft"/>
+	<Panel ux:Name="clipper" Width="100" Height="50" X="200" Y="200" Alignment="TopLeft" ClipToBounds="true">
+		<Panel ux:Name="clipped" Width="100" Height="100" Alignment="TopLeft"/>
+	</Panel>
+	<Panel ux:Name="hiddenProbe" Width="20" Height="20" X="240" Y="270" Alignment="TopLeft"/>
+	<Panel ux:Name="visibleProbe" Width="20" Height="20" X="240" Y="210" Alignment="TopLeft"/>
+	<Panel ux:Name="invisible" Width="100" Height="100" Alignment="TopLeft" Visibility="Hidden"/>
 </Panel>
