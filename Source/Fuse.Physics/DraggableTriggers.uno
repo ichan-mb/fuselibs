@@ -620,7 +620,9 @@ namespace Fuse.Physics
 		/** The element stays where it was dropped. */
 		Stay,
 		/** The element moves so that its center lines up with the center of the target. */
-		Snap
+		Snap,
+		/** The element moves back to its layout position, for drops that copy, such as adding to a cart. */
+		Return
 	}
 
 	/** What happens when an element is dropped outside every target of its @Dropped. */
@@ -647,6 +649,11 @@ namespace Fuse.Physics
 
 		When the element overlaps several targets of `ToTargetUxClass`, it is dropped onto the one it
 		overlaps the most. Set `AreaThreshold` to require a minimum overlap for the drop.
+
+		An element can have several `Dropped` triggers, for example one for the columns of a board and
+		one for a trash zone. `TargetMissAction` then only applies when the element is released outside
+		the targets of all of them. When it overlaps targets of more than one of them, it is dropped
+		only onto the target it overlaps the most.
 
 		`TargetHitAction="Snap"` moves the element onto the target, centered, and
 		`TargetMissAction="Return"` moves it back to where layout placed it. Both animate. The @Drop
@@ -788,7 +795,8 @@ namespace Fuse.Physics
 			What happens when the element is dropped onto a target. Defaults to `Stay`.
 
 			`Snap` moves the element so that its center lines up with the center of the target, and
-			the drop pulses once it has landed.
+			the drop pulses once it has landed. `Return` moves it back to its layout position, and the
+			drop pulses at once.
 		*/
 		public TargetHitAction TargetHitAction { get; set; }
 
@@ -834,29 +842,49 @@ namespace Fuse.Physics
 			}
 		}
 
-		internal void OnTriggered(Body body, float3 position)
+		internal Element FindHit(out float ratio)
 		{
+			ratio = 0;
 			var source = Parent as Element;
 			if (source == null || (To == null && ToTargetUxClass == null))
-				return;
+				return null;
+			return FindDropTarget(source, out ratio);
+		}
 
-			var target = FindDropTarget(source);
-			if (target != null)
+		internal void DropOn(Body body, Element target)
+		{
+			var source = Parent as Element;
+			if (source != null)
 				DropOn(body, source, target);
-			else if (TargetMissAction == TargetMissAction.Return && body != null)
+		}
+
+		internal void Missed(Body body)
+		{
+			if (TargetMissAction == TargetMissAction.Return && (To != null || ToTargetUxClass != null))
 				body.AnimateTo(float2(0));
 		}
 
-		Element FindDropTarget(Element source)
+		Element FindDropTarget(Element source, out float ratio)
 		{
+			ratio = 0;
 			var threshold = Math.Max(0f, AreaThreshold);
 			if (ToTargetUxClass != null)
 			{
 				var best = FindBestOverlaps(source);
-				return best.OverlappedArea > threshold ? best.OverlappedElement : null;
+				if (best.OverlappedArea <= threshold)
+					return null;
+				ratio = best.OverlappedArea;
+				return best.OverlappedElement;
 			}
-			if (To != null && CheckOverlap(source, To) > threshold)
-				return To;
+			if (To != null)
+			{
+				var overlap = CheckOverlap(source, To);
+				if (overlap > threshold)
+				{
+					ratio = overlap;
+					return To;
+				}
+			}
 			return null;
 		}
 
@@ -874,6 +902,8 @@ namespace Fuse.Physics
 				body.AnimateTo(body.Position.XY + Overlap.CenterOffset(source, target), snap.Arrived);
 				return;
 			}
+			if (TargetHitAction == TargetHitAction.Return && body != null)
+				body.AnimateTo(float2(0));
 			DroppedAction(source, target);
 		}
 

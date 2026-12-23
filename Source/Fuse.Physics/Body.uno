@@ -40,18 +40,17 @@ namespace Fuse.Physics
 
 		public void SetPointerPosition (float3 worldPos) {
 			_deltaFromCenter = float3(0);
-			_deltaFromCenter = worldPos - CenterPosition;
 
 			Element ele = Visual as Element;
 
 			if (ele != null) {
-				var localPos = float3(ele.ActualSize / 2, 0) + _deltaFromCenter;
+				var localPos = ele.WindowToLocal(worldPos.XY);
+				_deltaFromCenter = float3(localPos - ele.ActualSize / 2, 0);
 
 				_prevTransform = ele.TransformOrigin;
-				ele.ExplicitTransformOrigin = new Size2(
-					Size.Percent(localPos.X * 100 / Visual.LocalBounds.Maximum.X),
-					Size.Percent(localPos.Y * 100 / Visual.LocalBounds.Maximum.Y),
-				);
+				var before = ele.TransformOrigin.GetOffset(ele).XY;
+				ele.ExplicitTransformOrigin = new Size2(Size.Points(localPos.X), Size.Points(localPos.Y));
+				KeepPlaceAfterOriginChange(ele, before);
 			}
 		}
 
@@ -59,9 +58,26 @@ namespace Fuse.Physics
 			_deltaFromCenter = float3(0);
 			Element ele = Visual as Element;
 
-			if (ele != null) {
+			if (ele != null && _prevTransform != null) {
+				var before = ele.TransformOrigin.GetOffset(ele).XY;
 				ele.TransformOrigin = _prevTransform;
+				_prevTransform = null;
+				KeepPlaceAfterOriginChange(ele, before);
 			}
+		}
+
+		void KeepPlaceAfterOriginChange(Element ele, float2 before)
+		{
+			var d = ele.TransformOrigin.GetOffset(ele).XY - before;
+			var m = ele.LocalTransform;
+			var shift = d - float2(d.X * m.M11 + d.Y * m.M21, d.X * m.M12 + d.Y * m.M22);
+			if (Vector.Length(shift) < 1e-4f)
+				return;
+
+			_position -= float3(shift, 0);
+			_translation.Vector = _position;
+			if (_draggable != null)
+				_draggable.Translation = float2(_position.X, _position.Y);
 		}
 
 		internal float3 CenterPosition
@@ -82,7 +98,7 @@ namespace Fuse.Physics
 				_position = float3(_draggable.Translation.X, _draggable.Translation.Y, 0);
 			_translation.Vector = _position;
 
-			Visual.Children.Add(_translation);
+			Visual.Children.Insert(0, _translation);
 
 			World = world;
 
@@ -138,9 +154,26 @@ namespace Fuse.Physics
 
 			if (drop)
 			{
+				Dropped best = null;
+				Element bestTarget = null;
+				var bestRatio = 0f;
 				for (var dropped = Visual.FirstChild<Dropped>(); dropped != null; dropped = dropped.NextSibling<Dropped>())
 				{
-					dropped.OnTriggered(this, _position);
+					float ratio;
+					var target = dropped.FindHit(out ratio);
+					if (target != null && (best == null || ratio > bestRatio))
+					{
+						best = dropped;
+						bestTarget = target;
+						bestRatio = ratio;
+					}
+				}
+				if (best != null)
+					best.DropOn(this, bestTarget);
+				else
+				{
+					for (var dropped = Visual.FirstChild<Dropped>(); dropped != null; dropped = dropped.NextSibling<Dropped>())
+						dropped.Missed(this);
 				}
 			}
 		}
@@ -242,6 +275,11 @@ namespace Fuse.Physics
 
 		bool _hasGoal;
 		float3 _goal;
+
+		internal bool HasGoal
+		{
+			get { return _hasGoal; }
+		}
 		Action _arrived;
 
 		internal void AnimateTo(float2 goal)

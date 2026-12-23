@@ -10,6 +10,7 @@ namespace Fuse.Physics
 		`Drop` does what releasing a dragged element over the target does: the @Dropped triggers of
 		`Source` that accept `Target` pulse, the matching `Dropped` triggers of `Target` pulse and
 		receive the `Data`, and `TargetHitAction="Snap"` moves the element to the target first.
+		Nothing happens while `Target` is hidden, as when dragging.
 
 		Use it to offer a way to move items that doesn't need dragging, for example buttons or a
 		menu for users of screen readers or switch controls, who can't drag:
@@ -66,19 +67,20 @@ namespace Fuse.Physics
 				return;
 			}
 
+			if (!target.IsVisible)
+				return;
+
 			var body = World.FindWorld(source).TryGetBody(source);
-			var dropped = false;
 			for (var d = source.FirstChild<Dropped>(); d != null; d = d.NextSibling<Dropped>())
 			{
 				if (d.Accepts(target))
 				{
 					d.DropOn(body, source, target);
-					dropped = true;
+					return;
 				}
 			}
 
-			if (!dropped)
-				Fuse.Diagnostics.UserError("Source has no Dropped that accepts Target", this);
+			Fuse.Diagnostics.UserError("Source has no Dropped that accepts Target", this);
 		}
 	}
 }

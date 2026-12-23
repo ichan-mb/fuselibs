@@ -514,6 +514,81 @@ namespace Fuse.Physics.Test
 		}
 
 		[Test]
+		public void SnapToVisiblePartOfTarget()
+		{
+			var p = new UX.Draggable.SnapClipped();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(240,215));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(225, p.box.WorldPosition.X, 1);
+				Assert.AreEqual(200, p.box.WorldPosition.Y, 1);
+			}
+		}
+
+		[Test]
+		public void ReturnOnHit()
+		{
+			var p = new UX.Draggable.ReturnOnHit();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(230,230));
+				root.PointerRelease();
+				root.StepFrame();
+				Assert.AreEqual(1, p.received.PerformedCount);
+				Assert.IsTrue(p.box.WorldPosition.X > 50);
+				Settle(root);
+				Assert.AreEqual(1, p.received.PerformedCount);
+				Assert.AreEqual(0, p.box.WorldPosition.X, 0.5f);
+				Assert.AreEqual(0, p.box.WorldPosition.Y, 0.5f);
+			}
+		}
+
+		[Test]
+		public void MissOnOneDroppedDoesNotReturnHit()
+		{
+			var p = new UX.Draggable.TwoTargets();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(250,275));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(1, p.received.PerformedCount);
+				Assert.AreEqual(0, p.binned.PerformedCount);
+				Assert.AreEqual(275, p.box.WorldPosition.X, 1);
+				Assert.AreEqual(275, p.box.WorldPosition.Y, 1);
+
+				DragAndHold(root, float2(300,300), float2(150,150));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(1, p.received.PerformedCount);
+				Assert.AreEqual(0, p.box.WorldPosition.X, 0.5f);
+				Assert.AreEqual(0, p.box.WorldPosition.Y, 0.5f);
+			}
+		}
+
+		[Test]
+		public void DropsOnlyOnBestOverlap()
+		{
+			var p = new UX.Draggable.TwoTargets();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(25,25), float2(250,240));
+				root.PointerRelease();
+				Settle(root);
+				Assert.AreEqual(1, p.binned.PerformedCount);
+				Assert.AreEqual(0, p.received.PerformedCount);
+				Assert.AreEqual(275, p.box.WorldPosition.X, 1);
+				Assert.AreEqual(165, p.box.WorldPosition.Y, 1);
+			}
+		}
+
+		[Test]
 		public void GrabDuringSnapDrops()
 		{
 			var p = new UX.Draggable.Snap();
@@ -585,6 +660,67 @@ namespace Fuse.Physics.Test
 		}
 
 		[Test]
+		public void DropActionIgnoresHiddenTarget()
+		{
+			var p = new UX.Draggable.Snap();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				p.target.Visibility = Visibility.Hidden;
+				p.go.Value = true;
+				Settle(root);
+				Assert.AreEqual(0, p.received.PerformedCount);
+				Assert.AreEqual(0, p.box.WorldPosition.X, 0.01f);
+			}
+		}
+
+		[Test]
+		public void TransformedElementFollowsPointer()
+		{
+			var p = new UX.Draggable.Transformed();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				DragAndHold(root, float2(75,75), float2(175,95));
+				root.PointerRelease();
+				root.StepFrame();
+				Assert.AreEqual(float2(175,95), Vector.TransformCoordinate(float2(25), p.rotated.WorldTransform), 1);
+
+				DragAndHold(root, float2(75,275), float2(175,295));
+				root.PointerRelease();
+				root.StepFrame();
+				Assert.AreEqual(float2(175,295), Vector.TransformCoordinate(float2(25), p.scaled.WorldTransform), 1);
+			}
+		}
+
+		[Test]
+		public void RotatedElementGrabbedOffCenterStaysUnderPointer()
+		{
+			var p = new UX.Draggable.RotatedGrab();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400,500)))
+			{
+				Settle(root, 2);
+				var center = float2(245,365);
+				var press = float2(255,360);
+				var to = float2(155,200);
+				var grab = p.diamond.WindowToLocal(press);
+				Assert.AreEqual(center, Vector.TransformCoordinate(float2(30), p.diamond.WorldTransform), 0.5f);
+
+				DragAndHold(root, press, to);
+				root.StepFrame();
+				Assert.AreEqual(to, Vector.TransformCoordinate(grab, p.diamond.WorldTransform), 0.5f);
+
+				root.PointerRelease();
+				Settle(root, 5);
+				Assert.AreEqual(to + (center - press) * 1.1f, Vector.TransformCoordinate(float2(30), p.diamond.WorldTransform), 0.5f);
+
+				p.diamondDrag.Translation = float2(0);
+				Settle(root, 2);
+				Assert.AreEqual(center, Vector.TransformCoordinate(float2(30), p.diamond.WorldTransform), 0.5f);
+			}
+		}
+
+		[Test]
 		public void QuickSwipeScrollsWithHold()
 		{
 			var p = new UX.Draggable.Hold();
@@ -637,6 +773,26 @@ namespace Fuse.Physics.Test
 				using (var fb = root.CaptureDraw())
 					fb.AssertPixel(Blue, int2(225,225), 0.01f);
 				root.PointerRelease();
+			}
+		}
+
+		[Test]
+		public void DrawOnTopWhileDropActionSnaps()
+		{
+			var p = new UX.Draggable.OnTopDrop();
+			using (var root = TestRootPanel.CreateWithChild(p, int2(400)))
+			{
+				Settle(root, 2);
+				p.go.Value = true;
+				for (int i = 0; i < 4; ++i)
+					root.StepFrame();
+				var center = (int2)(p.box.WorldPosition.XY + float2(25));
+				Assert.IsTrue(center.X > 110);
+				using (var fb = root.CaptureDraw())
+					fb.AssertPixel(Red, center, 0.01f);
+				Settle(root, 240);
+				using (var fb = root.CaptureDraw())
+					fb.AssertPixel(Blue, int2(250,250), 0.01f);
 			}
 		}
 

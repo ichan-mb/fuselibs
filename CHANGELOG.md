@@ -57,7 +57,12 @@
 - Add `Draggable.Handle` to start drags only from part of the element
 - Add `TargetHitAction="Snap"` to `Dropped`, which pulses once the element has landed on the target; animate `TargetMissAction="Return"`, and apply `AreaThreshold` to `Dropped`
 - Add the `Drop` trigger action to drop an element onto a target without dragging, for example from a button
-- Leave out parts of a drop target hidden by a `ScrollView` or `ClipToBounds`, and ignore hidden targets
+- Leave out parts of a drop target hidden by a `ScrollView` or `ClipToBounds`, and ignore hidden targets, also in the `Drop` action
+- With several `Dropped` triggers, drop only onto the target the element overlaps most, and apply `TargetMissAction` only when all of them miss
+- Add `TargetHitAction="Return"` to send the element back after a drop, for copy-style drops
+- `Snap` lines the element up with the visible part of a partly clipped target
+- `DrawOnTop` also applies while a `Drop` action, `Snap` or `Return` moves the element
+- Move dragged elements in their parent's space, so elements with their own `Rotation` or `Scaling` follow the finger, and keep the grabbed point under the finger without a jump when the drag starts or ends
 
 ### Fuse.PushNotifications
 - Build with the current Android Gradle Plugin: google-services 4.6.0 and firebase-messaging 26.0.3, overridable in the project file. Android apps that use push notifications now need `minVersion` 24

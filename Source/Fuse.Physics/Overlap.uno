@@ -115,11 +115,28 @@ namespace Fuse.Physics
 			return Vector.TransformCoordinate(e.ActualSize * 0.5f, e.WorldTransform);
 		}
 
+		static float2 VisibleCenter(Element target)
+		{
+			var n = VisibleTarget(target);
+			var area = n < 3 ? 0f : SignedArea(_target, n);
+			if (Math.Abs(area) < 0.001f)
+				return Center(target);
+			var c = float2(0);
+			for (int i = 0; i < n; i++)
+			{
+				var a = _target[i];
+				var b = _target[(i + 1) % n];
+				var cross = a.X * b.Y - b.X * a.Y;
+				c += (a + b) * cross;
+			}
+			return c / (6 * area);
+		}
+
 		internal static float2 CenterOffset(Element source, Element target)
 		{
 			var space = source.Parent;
 			var from = Center(source);
-			var to = Center(target);
+			var to = VisibleCenter(target);
 			if (space == null)
 				return to - from;
 			return space.WindowToLocal(to) - space.WindowToLocal(from);

@@ -228,11 +228,12 @@ namespace Fuse.Physics
 		/**
 			Whether the element is drawn above all other content while it is dragged.
 
-			Defaults to `false`. When `true`, from the start of a drag until the element has come to
-			rest, it is drawn on top of everything else and is not clipped by its ancestors, so it can
-			be dragged out of a @ScrollView or any element with `ClipToBounds`. It is drawn with its
-			own opacity and effects, but without those of its ancestors. A @NativeViewHost still
-			clips the native views inside it to its own bounds.
+			Defaults to `false`. When `true`, the element is drawn on top of everything else and is not
+			clipped by its ancestors from the start of a drag until it has come to rest, and while a
+			@Drop action, `Snap` or `Return` moves it. It can then be dragged out of a @ScrollView or
+			any element with `ClipToBounds`. It is drawn with its own opacity and effects, but without
+			those of its ancestors. A @NativeViewHost still clips the native views inside it to its own
+			bounds.
 		*/
 		public bool DrawOnTop { get; set; }
 
@@ -389,9 +390,9 @@ namespace Fuse.Physics
 			if (!_hasLock)
 				return;
 			_hasLock = false;
+			_body.ReleasePointer();
 			_body.UnlockMotion(!_unrooting);
 			WhileDragging.End(_body.Visual);
-			_body.ReleasePointer();
 		}
 
 
@@ -429,7 +430,7 @@ namespace Fuse.Physics
 				_point.Down = args.PointIndex;
 				_point.Current = GetPointerPosition(args);
 
-				_body.SetPointerPosition(_point.Current);
+				_body.SetPointerPosition(_point.Start);
 
 				if (DrawOnTop)
 					SetOnTop(true);
@@ -485,7 +486,9 @@ namespace Fuse.Physics
 
 			_forceMotion = float3(0);
 
-			if (_onTop && !_hasLock && _body.IsAtRest)
+			if (DrawOnTop && !_onTop && _body.HasGoal)
+				SetOnTop(true);
+			else if (_onTop && !_hasLock && _body.IsAtRest)
 				SetOnTop(false);
 		}
 
