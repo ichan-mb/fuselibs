@@ -100,6 +100,12 @@ namespace Fuse.Controls.Native
 		}
 
 		[Foreign(Language.Java)]
+		internal bool IsTextureView()
+		@{
+			return @{Fuse.Controls.Native.ViewHandle:of(_this).NativeHandle:get()} instanceof android.view.TextureView;
+		@}
+
+		[Foreign(Language.Java)]
 		public static void CopyState(ViewHandle sourceHandle, ViewHandle destHandle)
 		@{
 			android.view.View source = (android.view.View)@{Fuse.Controls.Native.ViewHandle:of(sourceHandle).NativeHandle:get()};

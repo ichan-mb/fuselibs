@@ -53,17 +53,21 @@ namespace Fuse.Controls
 			if (e is Control)
 				((Control)e).ViewHandle = v;
 
+			var view = v;
+			if (v.IsTextureView())
+				view = new ViewGroup(v);
+
 			if (e.Parent is Element && _elements.ContainsKey((Element)e.Parent))
 			{
-				GetParentViewGroup(e).InsertChild(v, 0);
+				GetParentViewGroup(e).InsertChild(view, 0);
 			}
 			else
-				_setRoot(v);
+				_setRoot(view);
 
 			if (!v.HandlesInput)
 				Fuse.Controls.Native.Android.InputDispatch.AddListener(v, e);
 
-			_elements.Add(e, v);
+			_elements.Add(e, view);
 		}
 
 		ViewHandle GetParentViewGroup(Element e)

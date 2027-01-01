@@ -27,11 +27,6 @@
 		return self;
 	}
 
-	- (void)layoutSubviews {
-		[super layoutSubviews];
-		self.playerLayer.frame = self.bounds;
-	}
-
 	- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
 	{
 		AVPlayer * player = (AVPlayer *)object;

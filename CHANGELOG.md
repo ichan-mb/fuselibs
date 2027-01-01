@@ -53,6 +53,8 @@
 - `ScrollingAnimation`: update when the size of the content or the view changes, and when `Range` or `Inverse` changes. `Inverse` starts at 1
 
 ### Fuse.Controls.Video
+- iOS: a native `Video` stays where it was laid out instead of moving to the top left corner of its parent
+- Android: a native `Video` with a `Color`, a `Background` or children no longer crashes the app
 - Windows: Cache natural video size/position while paused, cap WPF frame uploads to 60 Hz, reuse pinned pixel buffer and `VideoTexture`, and deduplicate `ProgressChanged` notifications
 
 ### Fuse.Desktop
