@@ -83,6 +83,8 @@ namespace Fuse.Controls.VideoImpl
 		protected override void Detach()
 		{
 			_videoService.Unload();
+			_isStarting = false;
+			BusyTask.SetBusy(Control, ref _busyTask, BusyTaskActivity.None);
 			Control.SetPlayback(null);
 			Control.RenderParamChanged -= OnRenderParamChanged;
 			Control.ParamChanged -= OnParamChanged;
@@ -131,8 +133,10 @@ namespace Fuse.Controls.VideoImpl
 			_notifyingReady = true;
 			try
 			{
-				ResetTriggers();
+				ResetPlaybackTriggers();
 				Control.OnDurationChanged();
+				if (_pendingPlayback != PlaybackTarget.Playing && !(_pendingPlayback == PlaybackTarget.Undefined && Control.AutoPlay))
+					BusyTask.SetBusy(Control, ref _busyTask, BusyTaskActivity.None);
 			}
 			finally
 			{
@@ -200,9 +204,10 @@ namespace Fuse.Controls.VideoImpl
 
 			if (target == PlaybackTarget.Playing)
 			{
-				ResetTriggers();
+				ResetPlaybackTriggers();
 				Fuse.Triggers.WhilePlaying.SetState(Control, true);
 				_videoService.Play();
+				WaitForStart();
 			}
 			else
 			{
@@ -252,9 +257,39 @@ namespace Fuse.Controls.VideoImpl
 		{
 			_videoService.Update();
 			if (_videoService.IsValid)
+			{
+				UpdateStart();
 				OnProgressChanged();
+			}
 			else
 				_lastPosition = -1.0;
+		}
+
+		bool _isStarting;
+		double _startTime;
+		double _startPosition;
+		void WaitForStart()
+		{
+			_isStarting = true;
+			_startTime = Time.FrameTime;
+			_startPosition = _videoService.Position;
+		}
+
+		void UpdateStart()
+		{
+			if (!_isStarting)
+				return;
+
+			var position = _videoService.Position;
+			var moved = position - _startPosition;
+			_startPosition = position;
+			if (moved > 0 && moved < 1)
+			{
+				_isStarting = false;
+				BusyTask.SetBusy(Control, ref _busyTask, BusyTaskActivity.None);
+			}
+			else if (_busyTask == null && Time.FrameTime - _startTime > 0.25)
+				BusyTask.SetBusy(Control, ref _busyTask, BusyTaskActivity.Loading);
 		}
 
 		void OnRenderParamChanged(object sender, EventArgs args)
@@ -290,6 +325,12 @@ namespace Fuse.Controls.VideoImpl
 		void ResetTriggers()
 		{
 			BusyTask.SetBusy(Control, ref _busyTask, BusyTaskActivity.None);
+			ResetPlaybackTriggers();
+		}
+
+		void ResetPlaybackTriggers()
+		{
+			_isStarting = false;
 			Fuse.Triggers.WhileCompleted.SetState(Control, false);
 			Fuse.Triggers.WhilePlaying.SetState(Control, false);
 			Fuse.Triggers.WhilePaused.SetState(Control, false);

@@ -276,9 +276,10 @@ namespace Fuse.Controls.Native.Android
 			if (_isReady)
 			{
 				_pendingPlay = false;
-				ResetTriggers();
+				ResetPlaybackTriggers();
 				Fuse.Triggers.WhilePlaying.SetState(_host, true);
 				ResumeVideo(_videoView);
+				WaitForStart();
 			}
 			else
 			{
@@ -291,6 +292,7 @@ namespace Fuse.Controls.Native.Android
 			if (!_isReleased)
 			{
 				_isReleased = true;
+				BusyTask.SetBusy(_host, ref _busyTask, BusyTaskActivity.None);
 				_isReady = false;
 				_duration = 0.0;
 				ReleaseVideo(_videoView);
@@ -333,16 +335,52 @@ namespace Fuse.Controls.Native.Android
 		void IVideoView.OnUpdate()
 		{
 			if (_isReady && IsPlaying(_videoView))
+			{
+				UpdateStart();
 				OnProgressChanged();
+			}
 		}
 
 		BusyTask _busyTask;
 		void ResetTriggers()
 		{
 			BusyTask.SetBusy(_host, ref _busyTask, BusyTaskActivity.None);
+			ResetPlaybackTriggers();
+		}
+
+		void ResetPlaybackTriggers()
+		{
+			_isStarting = false;
 			Fuse.Triggers.WhileCompleted.SetState(_host, false);
 			Fuse.Triggers.WhilePlaying.SetState(_host, false);
 			Fuse.Triggers.WhilePaused.SetState(_host, false);
+		}
+
+		bool _isStarting;
+		double _startTime;
+		double _startPosition;
+		void WaitForStart()
+		{
+			_isStarting = true;
+			_startTime = Time.FrameTime;
+			_startPosition = GetPosition(_videoView);
+		}
+
+		void UpdateStart()
+		{
+			if (!_isStarting)
+				return;
+
+			var position = GetPosition(_videoView);
+			var moved = position - _startPosition;
+			_startPosition = position;
+			if (moved > 0 && moved < 1)
+			{
+				_isStarting = false;
+				BusyTask.SetBusy(_host, ref _busyTask, BusyTaskActivity.None);
+			}
+			else if (_busyTask == null && Time.FrameTime - _startTime > 0.25)
+				BusyTask.SetBusy(_host, ref _busyTask, BusyTaskActivity.Loading);
 		}
 
 		void OnBufferingStart()
@@ -354,7 +392,7 @@ namespace Fuse.Controls.Native.Android
 
 		void OnBufferingEnd()
 		{
-			if (_isReleased)
+			if (_isReleased || _isStarting)
 				return;
 			BusyTask.SetBusy(_host, ref _busyTask, BusyTaskActivity.None);
 		}
@@ -384,8 +422,6 @@ namespace Fuse.Controls.Native.Android
 		{
 			if (_isReleased)
 				return;
-			ResetTriggers();
-			BusyTask.SetBusy(_host, ref _busyTask, BusyTaskActivity.None);
 			_isReady = true;
 			_duration = GetDuration(_videoView);
 			SetLooping(_videoView, _isLooping);
@@ -400,6 +436,8 @@ namespace Fuse.Controls.Native.Android
 			_pendingPlay = false;
 			if (shouldPlay)
 				((IPlayback)this).Resume();
+			else
+				ResetTriggers();
 			OnProgressChanged();
 		}
 

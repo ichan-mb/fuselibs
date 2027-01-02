@@ -125,9 +125,11 @@ namespace Fuse.Controls.Native.iOS
 		}
 
 		bool _isReady = false;
+		bool _pendingPlay = false;
 
 		public void IPlayback.Stop()
 		{
+			_pendingPlay = false;
 			if (_isReady)
 			{
 				((IPlayback)this).Pause();
@@ -137,6 +139,7 @@ namespace Fuse.Controls.Native.iOS
 
 		public void IPlayback.Pause()
 		{
+			_pendingPlay = false;
 			if (_isReady)
 			{
 				PauseVideo(_videoView);
@@ -149,14 +152,17 @@ namespace Fuse.Controls.Native.iOS
 		{
 			if (_isReady)
 			{
-				ResetTriggers();
+				ResetPlaybackTriggers();
 				Fuse.Triggers.WhilePlaying.SetState(_host, true);
 				ResumeVideo(_videoView);
 			}
+			else
+				_pendingPlay = true;
 		}
 
 		public void IVideoView.Release()
 		{
+			BusyTask.SetBusy(_host, ref _busyTask, BusyTaskActivity.None);
 			ReleaseVideo(_videoView);
 		}
 
@@ -259,18 +265,26 @@ namespace Fuse.Controls.Native.iOS
 		void ResetTriggers()
 		{
 			BusyTask.SetBusy(_host, ref _busyTask, BusyTaskActivity.None);
+			ResetPlaybackTriggers();
+		}
+
+		void ResetPlaybackTriggers()
+		{
 			Fuse.Triggers.WhileCompleted.SetState(_host, false);
 			Fuse.Triggers.WhilePlaying.SetState(_host, false);
 			Fuse.Triggers.WhilePaused.SetState(_host, false);
 		}
 
-		int2 _sizeCache = int2(0,0);
-		void OnFrameAvailable()
+		void OnPlaying()
 		{
-			BusyTask.SetBusy(_host, ref _busyTask, BusyTaskActivity.None);
-			if (!_isReady && IsPlaying(_videoView))
-				Fuse.Triggers.WhilePlaying.SetState(_host, true);
-			_isReady = true;
+			if (_isReady)
+				BusyTask.SetBusy(_host, ref _busyTask, BusyTaskActivity.None);
+		}
+
+		void OnWaiting()
+		{
+			if (_isReady)
+				BusyTask.SetBusy(_host, ref _busyTask, BusyTaskActivity.Loading);
 		}
 
 		void OnError(Exception e)
@@ -290,12 +304,14 @@ namespace Fuse.Controls.Native.iOS
 
 		void OnReady()
 		{
-			ResetTriggers();
-			BusyTask.SetBusy(_host, ref _busyTask, BusyTaskActivity.None);
 			SetStretchMode(_stretchMode);
 			_isReady = true;
-			if (AutoPlay)
+			var shouldPlay = AutoPlay || _pendingPlay || IsPlayRequested(_videoView);
+			_pendingPlay = false;
+			if (shouldPlay)
 				((IPlayback)this).Resume();
+			else
+				ResetTriggers();
 		}
 
 		void OnCompleted()
@@ -322,12 +338,13 @@ namespace Fuse.Controls.Native.iOS
 		{
 			_videoView = Handle;
 			_host = host;
-			InstallCallback(_videoView, OnLoading, OnFrameAvailable, OnReady, OnCompleted, OnErrorOccurred);
+			InstallCallback(_videoView, OnWaiting, OnPlaying, OnReady, OnCompleted, OnErrorOccurred);
 		}
 
 		public override void Dispose()
 		{
 			base.Dispose();
+			BusyTask.SetBusy(_host, ref _busyTask, BusyTaskActivity.None);
 			ReleaseVideo(_videoView);
 		}
 
@@ -364,15 +381,14 @@ namespace Fuse.Controls.Native.iOS
 			AVPlayerLayer* playerLayer = videoPlayerView.playerLayer;
 			[player pause];
 			[player removeObserver:videoPlayerView forKeyPath:@"currentItem.status"];
-			[player removeObserver:videoPlayerView forKeyPath:@"currentItem.playbackLikelyToKeepUp"];
-			[player removeObserver:videoPlayerView forKeyPath:@"currentItem.playbackBufferFull"];
-			[player removeObserver:videoPlayerView forKeyPath:@"currentItem.playbackBufferEmpty"];
+			[player removeObserver:videoPlayerView forKeyPath:@"timeControlStatus"];
+			[player removeObserver:videoPlayerView forKeyPath:@"reasonForWaitingToPlay"];
 			[[NSNotificationCenter defaultCenter] removeObserver:videoPlayerView];
-			videoPlayerView.onLoadingCallback = nil;
+			videoPlayerView.onWaitingCallback = nil;
 			videoPlayerView.onReadyCallback = nil;
 			videoPlayerView.onCompleteCallback = nil;
 			videoPlayerView.onErrorCallback = nil;
-			videoPlayerView.onFrameAvailableCallback = nil;
+			videoPlayerView.onPlayingCallback = nil;
 			playerLayer = nil;
 			player = nil;
 			videoPlayerView = nil;
@@ -453,6 +469,12 @@ namespace Fuse.Controls.Native.iOS
 		@}
 
 		[Foreign(Language.ObjC)]
+		bool IsPlayRequested(ObjC.Object handle)
+		@{
+			return ((VideoPlayerView*)handle).player.rate != 0;
+		@}
+
+		[Foreign(Language.ObjC)]
 		bool IsPlaying(ObjC.Object handle)
 		@{
 			VideoPlayerView* videoPlayerView = (VideoPlayerView*)handle;
@@ -481,35 +503,31 @@ namespace Fuse.Controls.Native.iOS
 		@}
 
 		[Foreign(Language.ObjC)]
-		static void InstallCallback(ObjC.Object handle, Action onLoading, Action onFrameAvailable, Action onReady, Action onComplete, Action<string> onError)
+		static void InstallCallback(ObjC.Object handle, Action onWaiting, Action onPlaying, Action onReady, Action onComplete, Action<string> onError)
 		@{
 			VideoPlayerView* videoPlayerView = (VideoPlayerView*)handle;
 			AVPlayer *player = videoPlayerView.player;
-			videoPlayerView.onLoadingCallback = onLoading;
+			videoPlayerView.onWaitingCallback = onWaiting;
 			videoPlayerView.onReadyCallback = onReady;
 			videoPlayerView.onCompleteCallback = onComplete;
 			videoPlayerView.onErrorCallback = onError;
-			videoPlayerView.onFrameAvailableCallback = onFrameAvailable;
+			videoPlayerView.onPlayingCallback = onPlaying;
 			[player addObserver:videoPlayerView
 									forKeyPath:@"currentItem.status"
 									options: (NSKeyValueObservingOptionNew | NSKeyValueObservingOptionInitial)
 									context:nil];
-			[player addObserver: videoPlayerView
-									forKeyPath: @"currentItem.playbackLikelyToKeepUp"
-									options: (NSKeyValueObservingOptionNew | NSKeyValueObservingOptionOld)
+			[player addObserver:videoPlayerView
+									forKeyPath:@"timeControlStatus"
+									options: NSKeyValueObservingOptionNew
 									context:nil];
-			[player addObserver: videoPlayerView
-									forKeyPath: @"currentItem.playbackBufferFull"
-									options: (NSKeyValueObservingOptionNew | NSKeyValueObservingOptionOld)
-									context:nil];
-			[player addObserver: videoPlayerView
-									forKeyPath: @"currentItem.playbackBufferEmpty"
-									options: (NSKeyValueObservingOptionNew | NSKeyValueObservingOptionOld)
+			[player addObserver:videoPlayerView
+									forKeyPath:@"reasonForWaitingToPlay"
+									options: NSKeyValueObservingOptionNew
 									context:nil];
 			[NSNotificationCenter.defaultCenter addObserver:videoPlayerView
 									selector:@selector(contentDidFinishPlaying:)
 									name:AVPlayerItemDidPlayToEndTimeNotification
-									object:[player currentItem]];
+									object:nil];
 		@}
 
 		[Foreign(Language.ObjC)]

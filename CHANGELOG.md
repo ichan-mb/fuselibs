@@ -55,6 +55,9 @@
 ### Fuse.Controls.Video
 - iOS: a native `Video` stays where it was laid out instead of moving to the top left corner of its parent
 - Android: a native `Video` with a `Color`, a `Background` or children no longer crashes the app
+- `WhileLoading` stays active until the picture moves, instead of ending while the video still waits for data
+- iOS: a native `Video` reaching its end no longer stops the other native videos
+- iOS: a native `Video` handles `Resume` while it loads, and `Pause` while it waits for more data
 - Windows: Cache natural video size/position while paused, cap WPF frame uploads to 60 Hz, reuse pinned pixel buffer and `VideoTexture`, and deduplicate `ProgressChanged` notifications
 
 ### Fuse.Desktop

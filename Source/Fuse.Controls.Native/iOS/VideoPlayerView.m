@@ -5,11 +5,11 @@
 
 	@synthesize player;
 	@synthesize playerLayer;
-	@synthesize onLoadingCallback;
+	@synthesize onWaitingCallback;
 	@synthesize onReadyCallback;
 	@synthesize onCompleteCallback;
 	@synthesize onErrorCallback;
-	@synthesize onFrameAvailableCallback;
+	@synthesize onPlayingCallback;
 
 
 	+ (Class)layerClass {
@@ -42,29 +42,14 @@
 				if (onErrorCallback != NULL)
 					onErrorCallback([player currentItem].error.localizedDescription);
 			}
-		} else if ([keyPath isEqualToString:@"currentItem.playbackLikelyToKeepUp"]) {
-			if ([player currentItem].playbackLikelyToKeepUp) {
-				if (onFrameAvailableCallback != NULL)
-					onFrameAvailableCallback();
-			}else {
-				if ([player currentItem].playbackBufferEmpty)
-					if (onLoadingCallback != NULL)
-						onLoadingCallback();
-			}
-		} else if ([keyPath isEqualToString:@"currentItem.playbackBufferFull"]) {
-			if ([player currentItem].playbackBufferFull) {
-				if (onFrameAvailableCallback != NULL)
-					onFrameAvailableCallback();
-			}
-		} else if ([keyPath isEqualToString:@"currentItem.playbackBufferEmpty"]) {
-			if ([player currentItem].playbackBufferEmpty) {
-				if (onLoadingCallback != NULL)
-					onLoadingCallback();
-			} else {
-				if ([player currentItem].playbackLikelyToKeepUp) {
-					if (onFrameAvailableCallback != NULL)
-						onFrameAvailableCallback();
-				}
+		} else if ([keyPath isEqualToString:@"timeControlStatus"] || [keyPath isEqualToString:@"reasonForWaitingToPlay"]) {
+			if (player.timeControlStatus == AVPlayerTimeControlStatusPlaying) {
+				if (onPlayingCallback != NULL)
+					onPlayingCallback();
+			} else if (player.timeControlStatus == AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate
+				&& [player.reasonForWaitingToPlay isEqualToString:AVPlayerWaitingToMinimizeStallsReason]) {
+				if (onWaitingCallback != NULL)
+					onWaitingCallback();
 			}
 		} else {
 			[super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
@@ -73,7 +58,7 @@
 
 	- (void)contentDidFinishPlaying:(NSNotification *)notification
 	{
-		if (onCompleteCallback != NULL)
+		if (notification.object == self.player.currentItem && onCompleteCallback != NULL)
 			onCompleteCallback();
 	}
 @end

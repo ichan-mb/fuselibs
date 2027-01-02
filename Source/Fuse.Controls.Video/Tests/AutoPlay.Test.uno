@@ -101,6 +101,66 @@ namespace Fuse.Controls.Test
 		}
 
 		[Test]
+		public void LoadingLastsUntilThePictureMoves()
+		{
+			var video = new Video { AutoPlay = true };
+			var playing = new WhilePlaying();
+			var loading = new WhileLoading();
+			video.Children.Add(playing);
+			video.Children.Add(loading);
+			using (var root = TestRootPanel.CreateWithChild(video))
+			{
+				((IVideoCallbacks)video.FirstChild<VideoVisual>()).OnLoading();
+				var player = new Player();
+				Service(video).OnLoaded(player);
+				root.StepFrame();
+				root.StepFrame();
+				Assert.AreEqual(1, TriggerProgress(playing));
+				Assert.AreEqual(1, TriggerProgress(loading));
+
+				player.Position = 5;
+				root.StepFrame();
+				Assert.AreEqual(1, TriggerProgress(loading));
+
+				player.Position = 5.1;
+				root.StepFrame();
+				root.PumpDeferred();
+				Assert.AreEqual(1, TriggerProgress(playing));
+				Assert.AreEqual(0, TriggerProgress(loading));
+			}
+		}
+
+		[Test]
+		public void LoadingEndsWhenReadyWithoutAutoPlay()
+		{
+			var video = new Video();
+			var loading = new WhileLoading();
+			video.Children.Add(loading);
+			using (var root = TestRootPanel.CreateWithChild(video))
+			{
+				((IVideoCallbacks)video.FirstChild<VideoVisual>()).OnLoading();
+				root.PumpDeferred();
+				Assert.AreEqual(1, TriggerProgress(loading));
+
+				var player = new Player();
+				Service(video).OnLoaded(player);
+				root.PumpDeferred();
+				Assert.AreEqual(0, TriggerProgress(loading));
+
+				video.Resume();
+				root.StepFrame();
+				Assert.AreEqual(0, TriggerProgress(loading));
+				root.StepFrame(0.5f);
+				root.PumpDeferred();
+				Assert.AreEqual(1, TriggerProgress(loading));
+
+				video.Pause();
+				root.PumpDeferred();
+				Assert.AreEqual(0, TriggerProgress(loading));
+			}
+		}
+
+		[Test]
 		public void AutoPlayOffStaysIdle()
 		{
 			var video = new Video();
